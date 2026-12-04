@@ -7,8 +7,8 @@ BriefReady processes a single pasted project request through a deterministic bro
 ```mermaid
 flowchart TD
     A["Client pastes request text"] --> B["Browser Rules Engine (src/lib/analyse.js)"]
-    A -->|"Opt-in checkbox ON"| C["Serverless Proxy (api/extract.js)"]
-    C -->|"POST with GEMINI_API_KEY"| D["Gemini API"]
+    A -->|"Opt-in checkbox ON"| C["Proxy: server/index.js (Express) or api/extract.js (Vercel)"]
+    C -->|"POST with GEMINI_API_KEY"| D["Gemini API (gemini-2.5-flash)"]
     D -->|"JSON array of {field, status, quote}"| E["Quote Verifier (src/lib/verify.js)"]
     E -->|"Exact substring found -> AI-found, quote verified"| F["Merge & Dedupe"]
     E -->|"Quote not in input -> Discarded & counted"| G["Discarded Counter"]

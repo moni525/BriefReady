@@ -1,8 +1,8 @@
 # Changes From Plan
 
-1. **Vercel serverless function (`api/extract.js`) instead of a Node/Express proxy**
-   - **Original plan:** Run a separate Node/Express server to proxy requests to the Gemini API.
-   - **Actual build:** Implemented a single Vercel serverless function at `api/extract.js`. This keeps the frontend and API in one repository and one `vercel` deployment without managing two servers or CORS configuration.
+1. **Both a local Node/Express proxy (`server/index.js`) and a Vercel serverless function (`api/extract.js`)**
+   - **Original plan:** Run a Node/Express proxy for `POST /api/extract`.
+   - **Actual build:** Implemented `server/index.js` (Express proxy for local dev via Vite's `/api` proxy) AND `api/extract.js` (Vercel serverless adapter), sharing the same `server/extract.js` Gemini client so both local Node/Express development and single-deploy Vercel hosting work without duplicating logic.
 
 2. **Improvement 1 (Grounded AI extraction) built in Round 2**
    - Included `api/extract.js`, `src/lib/verify.js`, the opt-in `"Use AI to find more"` checkbox, `"AI-found, quote verified"` badge, and `"N AI suggestions discarded (quote not found)"` reporting directly in Round 2.

@@ -27,7 +27,12 @@ npm run dev
 Open the local URL printed by Vite (typically `http://localhost:5173`).
 
 - Pure rules-based analysis works immediately in `npm run dev`.
-- To also test the `/api/extract` Vercel serverless function locally, install the Vercel CLI (`npm i -g vercel`) and run `vercel dev`.
+- To also run the optional local Node/Express AI proxy (`server/index.js` on port `3001`), set `GEMINI_API_KEY` in `.env` or `.env.local`, then run in a second terminal:
+  ```bash
+  npm run server
+  ```
+  Vite proxies `/api/*` requests from `http://localhost:5173` to `http://localhost:3001`.
+- When deploying to Vercel, `api/extract.js` serves `POST /api/extract` as a serverless function.
 
 ### Run Tests & Build
 ```bash
@@ -35,23 +40,34 @@ npm test
 npm run build
 ```
 
+## Architecture & AI Model
+
+- **Client-side rules engine (`src/lib/analyse.js`):** Runs deterministically in the browser with zero network calls or persistence.
+- **Server-side AI proxy (`server/index.js` for local Express dev, `api/extract.js` for Vercel serverless):** Exposes `POST /api/extract` with an 8 KB payload limit, input validation, and a 12-second timeout. Reads `GEMINI_API_KEY` solely from server environment variables and never exposes it to the browser.
+- **AI model used:** Google Gemini `gemini-2.5-flash` (called via the Gemini `generateContent` REST API with `responseMimeType: "application/json"` and `temperature: 0.1`), prompted to return **only** a JSON array of `{field, status, quote}` and never invent details.
+- **Quote verifier (`src/lib/verify.js`):** Accepts an AI finding only if its `quote` is an exact substring (case-insensitive allowed, storing the real slice from the original text and `[start, end)` indices) of the pasted request. Unverified suggestions are discarded and counted, and the brief/checklist/questions generators read only verified findings.
+- **Fallback:** If `"Use AI to find more"` is off (default) or if `/api/extract` fails, the app displays a friendly message and keeps the complete rules-only analysis.
+
 ## Setting `GEMINI_API_KEY` (Optional AI Layer)
 
 AI extraction is **optional and off by default**. Without `GEMINI_API_KEY`, the rules-based analyzer still runs completely in the browser.
 
-1. Copy `.env.example` to `.env.local` for local `vercel dev` testing:
+1. Copy `.env.example` to `.env.local` (or `.env`) for local `npm run server` / `vercel dev` testing:
    ```
    GEMINI_API_KEY=your_gemini_api_key_here
    ```
 2. On Vercel, open **Project Settings -> Environment Variables**, add `GEMINI_API_KEY` with your Gemini API key, and redeploy.
-3. Never expose this key in `VITE_*` variables; `api/extract.js` reads `process.env.GEMINI_API_KEY` strictly server-side.
+3. Never expose this key in `VITE_*` variables; `server/index.js` and `api/extract.js` read `process.env.GEMINI_API_KEY` strictly server-side.
 
 ## Project Structure
 
 ```text
 BriefReady/
 ├── api/
-│   └── extract.js              # Vercel serverless endpoint calling Gemini (8 KB limit, timeout handling)
+│   └── extract.js              # Vercel serverless endpoint delegating to server/extract.js
+├── server/
+│   ├── extract.js              # Shared Gemini extraction helper (8 KB limit, timeout, strict JSON prompt)
+│   └── index.js                # Node/Express proxy exposing POST /api/extract and GET /api/health
 ├── src/
 │   ├── components/
 │   │   ├── FindingsPanel.jsx   # Editable & deletable findings list with status filters
@@ -83,8 +99,9 @@ BriefReady/
 - **AI Assistance:** Built with AI assistance using Google Antigravity.
 - **Libraries & External Services Used:**
   - `react` & `react-dom` (UI rendering)
+  - `express` & `dotenv` (local Node/Express `/api/extract` proxy)
   - `vite` & `@vitejs/plugin-react` (build tooling and dev server)
   - `vitest` (unit testing)
-  - Google Gemini API (`gemini-2.5-flash` via `api/extract.js`, optional opt-in only)
+  - Google Gemini API (`gemini-2.5-flash` via `server/index.js` / `api/extract.js`, optional opt-in only)
   - Vercel (static frontend hosting + serverless function runtime)
 - **Originality:** No starter templates, UI libraries, or previously created code were used.
