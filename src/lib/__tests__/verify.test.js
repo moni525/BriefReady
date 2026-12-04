@@ -1,0 +1,81 @@
+import { describe, it, expect } from 'vitest';
+import { verifyAiFindings, mergeFindings } from '../verify.js';
+import { analyseRequest } from '../analyse.js';
+import { STATUS } from '../schema.js';
+
+describe('verifyAiFindings (grounded AI quote verifier)', () => {
+  const original = 'We need a web app for B2B SaaS founders with Stripe billing by 15 Dec.';
+
+  it('accepts exact quotes and preserves exact start/end indices and source="ai"', () => {
+    const aiRaw = [
+      { field: 'audience', status: 'Confirmed', quote: 'B2B SaaS founders' },
+      { field: 'features', status: 'Confirmed', quote: 'Stripe billing' },
+    ];
+    const { verified, discardedCount } = verifyAiFindings(aiRaw, original);
+    expect(discardedCount).toBe(0);
+    expect(verified).toHaveLength(2);
+    expect(verified[0].source).toBe('ai');
+    expect(original.slice(verified[0].start, verified[0].end)).toBe(verified[0].quote);
+    expect(original.slice(verified[1].start, verified[1].end)).toBe(verified[1].quote);
+  });
+
+  it('allows case-insensitive match but stores the real text slice from the original', () => {
+    const aiRaw = [
+      { field: 'audience', status: 'Confirmed', quote: 'b2b saas founders' },
+    ];
+    const { verified, discardedCount } = verifyAiFindings(aiRaw, original);
+    expect(discardedCount).toBe(0);
+    expect(verified).toHaveLength(1);
+    expect(verified[0].quote).toBe('B2B SaaS founders');
+    expect(original.slice(verified[0].start, verified[0].end)).toBe('B2B SaaS founders');
+  });
+
+  it('discards made-up or paraphrased quotes and counts them', () => {
+    const aiRaw = [
+      { field: 'budget', status: 'Confirmed', quote: '$5,000 budget' }, // hallucinated
+      { field: 'platform', status: 'Confirmed', quote: 'React and Node' }, // hallucinated
+      { field: 'timeline', status: 'Confirmed', quote: 'December 15th deadline' }, // paraphrased, not exact substring
+      { field: 'audience', status: 'Confirmed', quote: 'B2B SaaS founders' }, // real
+    ];
+    const { verified, discardedCount } = verifyAiFindings(aiRaw, original);
+    expect(discardedCount).toBe(3);
+    expect(verified).toHaveLength(1);
+    expect(verified[0].quote).toBe('B2B SaaS founders');
+  });
+
+  it('discards AI suggestions with empty quotes, invalid status, or unknown fields', () => {
+    const aiRaw = [
+      { field: 'budget', status: 'Missing', quote: '' },
+      { field: 'budget', status: 'Confirmed', quote: '' },
+      { field: 'madeup_field', status: 'Confirmed', quote: 'web app' },
+      { field: 'deliverable', status: 'Assumed', quote: 'web app' },
+    ];
+    const { verified, discardedCount } = verifyAiFindings(aiRaw, original);
+    expect(discardedCount).toBe(4);
+    expect(verified).toHaveLength(0);
+  });
+
+  it('mergeFindings replaces Missing placeholders when AI finds a verified quote', () => {
+    const text = 'Need an app for working moms who commute by train.';
+    const ruleFindings = analyseRequest(text);
+    expect(
+      ruleFindings.find((f) => f.field === 'audience' && f.status === STATUS.MISSING)
+    ).toBeTruthy();
+
+    const { verified } = verifyAiFindings(
+      [{ field: 'audience', status: 'Confirmed', quote: 'working moms who commute by train' }],
+      text
+    );
+    const merged = mergeFindings(ruleFindings, verified);
+    const audienceConfirmed = merged.find(
+      (f) => f.field === 'audience' && f.status === STATUS.CONFIRMED
+    );
+    const audienceMissing = merged.find(
+      (f) => f.field === 'audience' && f.status === STATUS.MISSING
+    );
+    expect(audienceConfirmed).toBeTruthy();
+    expect(audienceConfirmed.source).toBe('ai');
+    expect(audienceConfirmed.quote).toBe('working moms who commute by train');
+    expect(audienceMissing).toBeUndefined();
+  });
+});
