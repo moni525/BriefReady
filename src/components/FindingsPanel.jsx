@@ -1,16 +1,16 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { STATUS, FIELD_LABELS } from '../lib/schema.js';
 
-const STATUS_PREFIX = {
-  [STATUS.CONFIRMED]: '✓ Confirmed',
-  [STATUS.UNCLEAR]: '? Unclear',
-  [STATUS.MISSING]: '— Missing',
+const STATUS_DOT = {
+  [STATUS.CONFIRMED]: 'dot-confirmed',
+  [STATUS.UNCLEAR]: 'dot-unclear',
+  [STATUS.MISSING]: 'dot-missing',
 };
 
-const STATUS_CLASS = {
-  [STATUS.CONFIRMED]: 'badge-confirmed',
-  [STATUS.UNCLEAR]: 'badge-unclear',
-  [STATUS.MISSING]: 'badge-missing',
+const STATUS_LABEL_CLASS = {
+  [STATUS.CONFIRMED]: 'status-label-confirmed',
+  [STATUS.UNCLEAR]: 'status-label-unclear',
+  [STATUS.MISSING]: 'status-label-missing',
 };
 
 export default function FindingsPanel({
@@ -19,14 +19,24 @@ export default function FindingsPanel({
   onEditFinding,
   onDeleteFinding,
 }) {
-  const [filter, setFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [fieldFilter, setFieldFilter] = useState('all');
   const [editingId, setEditingId] = useState(null);
   const [draftValue, setDraftValue] = useState('');
 
-  const visibleFindings =
-    filter === 'all'
-      ? findings
-      : findings.filter((f) => f.status === filter);
+  const availableFields = useMemo(() => {
+    const keys = Array.from(new Set(findings.map((f) => f.field)));
+    return keys.map((key) => ({
+      key,
+      label: FIELD_LABELS[key] || key,
+    }));
+  }, [findings]);
+
+  const visibleFindings = findings.filter((f) => {
+    const statusOk = statusFilter === 'all' || f.status === statusFilter;
+    const fieldOk = fieldFilter === 'all' || f.field === fieldFilter;
+    return statusOk && fieldOk;
+  });
 
   function startEdit(finding) {
     setEditingId(finding.id);
@@ -49,49 +59,80 @@ export default function FindingsPanel({
   }
 
   return (
-    <section className="panel" aria-labelledby="findings-heading">
-      <div className="panel-header">
-        <h2 id="findings-heading" className="panel-title">
-          Findings
-        </h2>
-        <div className="filter-tabs" role="group" aria-label="Filter findings by status">
-          <button
-            type="button"
-            className="filter-tab"
-            aria-pressed={filter === 'all'}
-            onClick={() => setFilter('all')}
-          >
-            All ({findings.length})
-          </button>
-          <button
-            type="button"
-            className="filter-tab"
-            aria-pressed={filter === STATUS.CONFIRMED}
-            onClick={() => setFilter(STATUS.CONFIRMED)}
-          >
-            Confirmed ({counts.confirmed})
-          </button>
-          <button
-            type="button"
-            className="filter-tab"
-            aria-pressed={filter === STATUS.UNCLEAR}
-            onClick={() => setFilter(STATUS.UNCLEAR)}
-          >
-            Unclear ({counts.unclear})
-          </button>
-          <button
-            type="button"
-            className="filter-tab"
-            aria-pressed={filter === STATUS.MISSING}
-            onClick={() => setFilter(STATUS.MISSING)}
-          >
-            Missing ({counts.missing})
-          </button>
+    <section className="studio-card" aria-labelledby="findings-heading">
+      <div className="card-head">
+        <div className="card-title-group">
+          <span className="card-badge" aria-hidden="true">
+            02
+          </span>
+          <div>
+            <span className="card-kicker">Decision register</span>
+            <h3 id="findings-heading" className="card-title">
+              Findings <span className="mono" style={{ color: 'var(--text-muted)', fontWeight: 400 }}>{findings.length}</span>
+            </h3>
+          </div>
         </div>
+
+        <label htmlFor="field-filter-select" className="sr-only">
+          Filter findings by field
+        </label>
+        <select
+          id="field-filter-select"
+          className="field-select"
+          value={fieldFilter}
+          onChange={(e) => setFieldFilter(e.target.value)}
+        >
+          <option value="all">All fields</option>
+          {availableFields.map((f) => (
+            <option key={f.key} value={f.key}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="filter-tabs" role="group" aria-label="Filter findings by status">
+        <button
+          type="button"
+          className="filter-tab"
+          aria-pressed={statusFilter === 'all'}
+          onClick={() => setStatusFilter('all')}
+        >
+          All <span className="mono">{findings.length}</span>
+        </button>
+        <button
+          type="button"
+          className="filter-tab"
+          aria-pressed={statusFilter === STATUS.CONFIRMED}
+          onClick={() => setStatusFilter(STATUS.CONFIRMED)}
+        >
+          <span className="dot dot-confirmed" aria-hidden="true" />
+          Confirmed <span className="mono">{counts.confirmed}</span>
+        </button>
+        <button
+          type="button"
+          className="filter-tab"
+          aria-pressed={statusFilter === STATUS.UNCLEAR}
+          onClick={() => setStatusFilter(STATUS.UNCLEAR)}
+        >
+          <span className="dot dot-unclear" aria-hidden="true" />
+          Unclear <span className="mono">{counts.unclear}</span>
+        </button>
+        <button
+          type="button"
+          className="filter-tab"
+          aria-pressed={statusFilter === STATUS.MISSING}
+          onClick={() => setStatusFilter(STATUS.MISSING)}
+        >
+          <span className="dot dot-missing" aria-hidden="true" />
+          Missing <span className="mono">{counts.missing}</span>
+        </button>
       </div>
 
       {visibleFindings.length === 0 ? (
-        <p className="finding-missing-text">No findings in this category.</p>
+        <p className="finding-quote-bar finding-quote-missing" style={{ marginTop: 12 }}>
+          No findings match the current filter.
+        </p>
       ) : (
         <ul className="findings-list">
           {visibleFindings.map((finding) => {
@@ -99,26 +140,29 @@ export default function FindingsPanel({
             const isEditing = editingId === finding.id;
 
             return (
-              <li key={finding.id} className="finding-card">
+              <li key={finding.id} className="finding-row">
                 <div className="finding-top">
                   <div className="finding-meta">
-                    <span className={`status-tag ${STATUS_CLASS[finding.status]}`}>
-                      {STATUS_PREFIX[finding.status]}
+                    <span className={`dot ${STATUS_DOT[finding.status]}`} aria-hidden="true" />
+                    <span className={STATUS_LABEL_CLASS[finding.status]}>
+                      {finding.status}
                     </span>
-                    <span className="field-name">{fieldLabel}</span>
+                    <span className="slash-sep" aria-hidden="true">
+                      /
+                    </span>
+                    <span className="field-label-text">{fieldLabel}</span>
                     {finding.source === 'ai' && (
-                      <span className="source-tag badge-ai">
+                      <span className="source-tag source-tag-ai">
                         AI-found, quote verified
                       </span>
                     )}
-                    {finding.edited && (
-                      <span className="source-tag">Edited</span>
-                    )}
+                    {finding.edited && <span className="source-tag">Edited</span>}
                   </div>
+
                   <div className="finding-actions">
                     <button
                       type="button"
-                      className="btn btn-sm"
+                      className="btn btn-xs"
                       onClick={() => startEdit(finding)}
                       aria-label={`Edit ${fieldLabel} finding`}
                     >
@@ -126,11 +170,12 @@ export default function FindingsPanel({
                     </button>
                     <button
                       type="button"
-                      className="btn btn-sm btn-danger"
+                      className="btn-danger-ghost"
                       onClick={() => onDeleteFinding(finding.id)}
                       aria-label={`Delete ${fieldLabel} finding`}
+                      title="Delete finding"
                     >
-                      Delete
+                      ×
                     </button>
                   </div>
                 </div>
@@ -153,14 +198,14 @@ export default function FindingsPanel({
                     <div className="inline-edit-actions">
                       <button
                         type="button"
-                        className="btn btn-sm btn-primary"
+                        className="btn btn-xs btn-primary"
                         onClick={() => saveEdit(finding)}
                       >
                         Save
                       </button>
                       <button
                         type="button"
-                        className="btn btn-sm"
+                        className="btn btn-xs"
                         onClick={cancelEdit}
                       >
                         Cancel
@@ -171,20 +216,26 @@ export default function FindingsPanel({
                   <>
                     {finding.status === STATUS.MISSING ? (
                       <>
-                        <p className="finding-missing-text">
+                        <div className="finding-quote-bar finding-quote-missing">
                           Not stated in the request
+                        </div>
+                        <p className="finding-subnote">
+                          {finding.edited && finding.question
+                            ? finding.question
+                            : 'Not stated in the request'}
                         </p>
-                        {finding.edited && finding.question && (
-                          <p className="finding-reason">{finding.question}</p>
-                        )}
                       </>
                     ) : (
-                      <blockquote className="finding-quote">
-                        “{finding.quote}”
-                      </blockquote>
-                    )}
-                    {finding.status === STATUS.UNCLEAR && finding.reason && (
-                      <p className="finding-reason">{finding.reason}</p>
+                      <>
+                        <div className="finding-quote-bar">“{finding.quote}”</div>
+                        <p className="finding-subnote">
+                          {finding.status === STATUS.UNCLEAR
+                            ? finding.reason || 'Needs clarification with the client'
+                            : finding.start >= 0
+                              ? 'Quote verified in original request'
+                              : 'Edited by reviewer (unquoted text)'}
+                        </p>
+                      </>
                     )}
                   </>
                 )}
@@ -193,6 +244,10 @@ export default function FindingsPanel({
           })}
         </ul>
       )}
+
+      <p className="register-footer-note">
+        ✎ Fields are editable. Unquoted edits stay unconfirmed in the trace.
+      </p>
     </section>
   );
 }

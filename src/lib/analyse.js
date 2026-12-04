@@ -116,8 +116,8 @@ const PAGES_PATTERNS = [
   /\b(?:\d+(?:\s*[-–to]+\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|do-teen|single)\s+(?:pages?|screens?|views?|tabs?)\b/gi,
   /\b\d+-page\b/gi,
   /\b(?:pages?|screens?)\s*(?:are|:|-|include|including|honge)?\s*([A-Z][a-zA-Z0-9/& ]+(?:,\s*(?:and\s+)?[A-Z][a-zA-Z0-9/& ]+)+)/g,
-  /\b((?:Home|About|Services|Products|Pricing|Gallery|Portfolio|Blog|FAQ|Contact|Checkout|Cart|Login|Signup|Dashboard|Profile|Settings)(?:\s*,\s*(?:and\s+)?(?:Home|About|Services|Products|Pricing|Gallery|Portfolio|Blog|FAQ|Contact|Checkout|Cart|Login|Signup|Dashboard|Profile|Settings))+)\b/gi,
-  /\b(?:Home|About|Pricing|FAQ|Product|Checkout|Cart|Profile|Onboarding|Dashboard)\s+(?:page|screen)\b/gi,
+  /\b((?:Home|About|Services|Products|Menu|Pricing|Gallery|Portfolio|Blog|FAQ|Contact|Checkout|Cart|Login|Signup|Dashboard|Profile|Settings)(?:\s*,\s*(?:and\s+)?(?:Home|About|Services|Products|Menu|Pricing|Gallery|Portfolio|Blog|FAQ|Contact|Checkout|Cart|Login|Signup|Dashboard|Profile|Settings))+)\b/gi,
+  /\b(?:Home|About|Contact|Menu|Services|Gallery|Pricing|FAQ|Product|Checkout|Cart|Profile|Onboarding|Dashboard|Login|Signup)\s+(?:page|screen)\b/gi,
 ];
 
 const FEATURE_PATTERNS = [
@@ -202,10 +202,16 @@ const VAGUE_RULES = [
     question: (q) => `You mentioned "${q}" — which exact features or layout elements from that reference do you want, and what should be different?`,
   },
   {
-    regex: /\b(?:simple|easy|user-friendly|intuitive)\b/gi,
+    regex: /\b(?:easy\s+to\s+use|simple|easy|user-friendly|intuitive)\b/gi,
     field: 'features',
     reason: 'Usability adjective does not define which workflows or user steps are in scope.',
     question: (q) => `You mentioned "${q}" — which specific user tasks need to be simplest, and how many steps or screens do you expect?`,
+  },
+  {
+    regex: /\b(?:about|around|roughly|approximately)\s+\d+(?:\s*[-–to]+\s*\d+)?\s+(?:days?|weeks?|months?)\b/gi,
+    field: 'timeline',
+    reason: 'Approximate timeframe without a confirmed target date or hard deadline.',
+    question: (q) => `You wrote "${q}" — what exact calendar date should this work be ready by?`,
   },
   {
     regex: /\b(?:quickly|as\s+soon\s+as\s+possible|ASAP|soon|urgent|urgently|right\s+away|jaldi(?:\s+se)?|fatafat)\b/gi,
@@ -255,7 +261,17 @@ export function analyseRequest(rawText) {
   const rawFindings = [];
 
   for (const re of DELIVERABLE_PATTERNS) {
-    rawFindings.push(...collectRegexMatches(text, re, 'deliverable', STATUS.CONFIRMED));
+    rawFindings.push(
+      ...collectRegexMatches(text, re, 'deliverable', STATUS.CONFIRMED, (quote, match, fullText) => {
+        if (quote.toLowerCase() === 'logo') {
+          const before = fullText.slice(Math.max(0, match.index - 24), match.index);
+          if (/\b(?:send|share|provide|supply|give|have)\s+(?:the\s+|our\s+|my\s+)?$/i.test(before)) {
+            return { skip: true };
+          }
+        }
+        return {};
+      })
+    );
   }
   for (const re of PAGES_PATTERNS) {
     rawFindings.push(...collectRegexMatches(text, re, 'pages/screens', STATUS.CONFIRMED));

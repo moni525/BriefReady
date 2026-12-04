@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { analyseRequest } from './lib/analyse.js';
 import { verifyAiFindings, mergeFindings } from './lib/verify.js';
 import { generateAllOutputs } from './lib/generators.js';
@@ -8,21 +8,14 @@ import FindingsPanel from './components/FindingsPanel.jsx';
 import OutputCard from './components/OutputCard.jsx';
 
 const EXAMPLE_REQUEST =
-  'Hi, we need a modern website for our local bakery customers, quickly. Around 5 pages (Home, Menu, About, Gallery, Contact) with a contact form and WhatsApp integration. Budget is around 25k and we want to launch by 15 Dec. I will send the logo and photos, make it similar to Blue Tokai.';
+  'Build a clean website for my neighborhood coffee shop. Include a menu, a booking form and a contact page. I want it live in about 3 weeks. Keep it modern and easy to use. I will send the logo and photos.';
 
-function getInitialTheme() {
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches
-  ) {
-    return 'dark';
-  }
-  return 'light';
+function formatPad(n) {
+  return String(n).padStart(2, '0');
 }
 
 export default function App() {
-  const [theme, setTheme] = useState(getInitialTheme);
+  const [theme, setTheme] = useState('dark');
   const [inputText, setInputText] = useState('');
   const [reviewedText, setReviewedText] = useState('');
   const [findings, setFindings] = useState([]);
@@ -39,9 +32,27 @@ export default function App() {
     questions: null,
   });
 
+  const textareaRef = useRef(null);
+
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  // Keyboard shortcut: press N when not inside an input/textarea to start a new review
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        handleClear();
+        textareaRef.current?.focus();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const counts = useMemo(() => {
     let confirmed = 0;
@@ -161,6 +172,12 @@ export default function App() {
     setManualOutputs({ draftBrief: null, checklist: null, questions: null });
   }
 
+  function handleNewReview() {
+    handleClear();
+    textareaRef.current?.focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function handleEditFinding(id, newValue) {
     const trimmed = newValue.trim();
     if (!trimmed) return;
@@ -213,209 +230,399 @@ export default function App() {
   }
 
   function toggleTheme() {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }
 
   return (
-    <div className="app-shell">
-      <header className="site-header">
-        <div className="container header-inner">
-          <div className="brand-block">
-            <h1 className="brand-title">
-              <span className="brand-mark" aria-hidden="true" />
-              BriefReady
-            </h1>
-            <p className="brand-subtitle">
-              Separate what the client actually stated from what is unclear or missing.
-            </p>
+    <div className="workspace-shell">
+      <aside className="sidebar" aria-label="Workspace navigation and method">
+        <div className="sidebar-top">
+          <div className="brand-row">
+            <a href="#top" className="brand-lockup">
+              <span className="brand-icon" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span className="brand-name">briefready</span>
+            </a>
           </div>
-          <button
-            type="button"
-            className="btn"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-          >
-            {theme === 'light' ? 'Dark mode' : 'Light mode'}
-          </button>
+
+          <div className="sidebar-section">
+            <span className="sidebar-label">Workspace</span>
+            <button
+              type="button"
+              className="new-review-btn"
+              onClick={handleNewReview}
+            >
+              <span>+ New review</span>
+              <span className="shortcut-key" aria-hidden="true">
+                N
+              </span>
+            </button>
+          </div>
+
+          <div className="sidebar-section">
+            <span className="sidebar-label">The method</span>
+            <div className="method-list">
+              <div className="method-item">
+                <div className="method-title">
+                  <span className="method-num">01</span>
+                  <span>Evidence first</span>
+                </div>
+                <p className="method-desc">
+                  Every confirmed item quotes the client&apos;s exact words.
+                </p>
+              </div>
+              <div className="method-item">
+                <div className="method-title">
+                  <span className="method-num">02</span>
+                  <span>Gaps stay visible</span>
+                </div>
+                <p className="method-desc">
+                  Missing details never get filled in by guesswork.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
-      </header>
 
-      <main className="container main-content">
-        <section className="panel" aria-labelledby="input-heading">
-          <div className="input-header">
-            <label id="input-heading" htmlFor="request-input" className="input-label">
-              Client project request
-            </label>
-            <span className="honesty-note">
-              Honesty rule: only exact quotes from this text can be Confirmed.
-            </span>
+        <div className="sidebar-footer">
+          <div className="status-dot-row">
+            <span className="dot dot-confirmed" aria-hidden="true" />
+            <span>Browser-based review</span>
           </div>
+          <p className="sidebar-footer-note">
+            Rules-based analysis runs in your browser. AI is optional and off by default.
+          </p>
+        </div>
+      </aside>
 
-          <textarea
-            id="request-input"
-            className="request-textarea"
-            placeholder="Paste one client email, WhatsApp message, or project note here..."
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-          />
+      <div className="main-column" id="top">
+        <header className="topbar">
+          <nav className="breadcrumb" aria-label="Breadcrumb">
+            <span>Workspace</span>
+            <span aria-hidden="true">›</span>
+            <strong>New review</strong>
+          </nav>
 
-          <div className="controls-row">
-            <div className="button-group">
+          <div className="topbar-controls">
+            <div className="mode-pill">
+              <span className="dot dot-confirmed" aria-hidden="true" />
+              <span>{useAi ? 'AI opt-in / verified' : 'Rules only / local'}</span>
+            </div>
+            <button
+              type="button"
+              className="theme-btn"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            >
+              <span aria-hidden="true">{theme === 'dark' ? '◐' : '◑'}</span>
+              <span>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="workspace-content">
+          <section className="hero-grid" aria-labelledby="hero-heading">
+            <div>
+              <span className="eyebrow">Project intake · 01 – 03</span>
+              <h1 id="hero-heading" className="hero-title">
+                Turn vague asks into
+                <span className="hero-title-accent">clear briefs</span>
+              </h1>
+              <p className="hero-subtitle">
+                Keep what the client said. Surface what they left out. Nothing becomes a fact without a quote.
+              </p>
+
+              <div className="stepper" aria-label="Workflow steps">
+                <span className="step-item is-active">
+                  <span className="step-num">01</span>
+                  <span>Paste request</span>
+                </span>
+                <span className="step-divider" aria-hidden="true" />
+                <span className={`step-item ${hasReviewed ? 'is-active' : ''}`}>
+                  <span className="step-num">02</span>
+                  <span>Inspect evidence</span>
+                </span>
+                <span className="step-divider" aria-hidden="true" />
+                <span className={`step-item ${hasReviewed ? 'is-active' : ''}`}>
+                  <span className="step-num">03</span>
+                  <span>Build your brief</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="quote-orbit" aria-hidden="true">
+              <svg width="132" height="100" viewBox="0 0 132 100" fill="none">
+                <ellipse
+                  cx="66"
+                  cy="50"
+                  rx="56"
+                  ry="22"
+                  transform="rotate(-18 66 50)"
+                  stroke="currentColor"
+                  strokeOpacity="0.18"
+                />
+                <ellipse
+                  cx="66"
+                  cy="50"
+                  rx="56"
+                  ry="22"
+                  transform="rotate(24 66 50)"
+                  stroke="currentColor"
+                  strokeOpacity="0.14"
+                />
+                <circle
+                  cx="66"
+                  cy="50"
+                  r="18"
+                  fill="var(--surface)"
+                  stroke="var(--accent)"
+                  strokeOpacity="0.45"
+                />
+                <text
+                  x="66"
+                  y="56"
+                  textAnchor="middle"
+                  fill="var(--accent)"
+                  fontSize="18"
+                  fontWeight="700"
+                >
+                  “ ”
+                </text>
+              </svg>
+              <span className="orbit-caption">Quote trace / on</span>
+            </div>
+          </section>
+
+          <section className="studio-card" aria-labelledby="source-heading">
+            <div className="card-head">
+              <div className="card-title-group">
+                <span className="card-badge" aria-hidden="true">
+                  A
+                </span>
+                <div>
+                  <span className="card-kicker">Source material</span>
+                  <label id="source-heading" htmlFor="request-input" className="card-title">
+                    The original request
+                  </label>
+                </div>
+              </div>
+
+              <div className="card-actions-inline">
+                <button
+                  type="button"
+                  className="ghost-action"
+                  onClick={handleLoadExample}
+                  disabled={isAiLoading}
+                >
+                  ↻ Load example
+                </button>
+                <button
+                  type="button"
+                  className="ghost-action"
+                  onClick={handleClear}
+                  disabled={isAiLoading}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div className="editor-frame">
+              <span className="editor-gutter" aria-hidden="true">
+                01
+              </span>
+              <textarea
+                ref={textareaRef}
+                id="request-input"
+                className="request-textarea"
+                placeholder="Paste one client email, WhatsApp message, or project note here..."
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+              />
+              <span className="char-counter" aria-live="off">
+                {inputText.length} CHARS
+              </span>
+            </div>
+
+            <div className="intake-footer">
+              <div className="ai-optin-block">
+                <label className="checkbox-label" htmlFor="use-ai-checkbox">
+                  <input
+                    id="use-ai-checkbox"
+                    type="checkbox"
+                    checked={useAi}
+                    onChange={(e) => setUseAi(e.target.checked)}
+                  />
+                  Use AI to find more
+                </label>
+                <p className="privacy-hint">
+                  Your request text is sent to an AI service only when checked · Rules-based review runs locally.
+                </p>
+              </div>
+
               <button
                 type="button"
                 className="btn btn-primary"
                 onClick={handleReview}
                 disabled={isAiLoading}
               >
-                {isAiLoading ? 'Reviewing with AI...' : 'Review request'}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={handleLoadExample}
-                disabled={isAiLoading}
-              >
-                Load example
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={handleClear}
-                disabled={isAiLoading}
-              >
-                Clear
+                {isAiLoading ? 'Reviewing with AI...' : 'Review request ↗'}
               </button>
             </div>
 
-            <div className="ai-optin">
-              <label className="checkbox-label" htmlFor="use-ai-checkbox">
-                <input
-                  id="use-ai-checkbox"
-                  type="checkbox"
-                  checked={useAi}
-                  onChange={(e) => setUseAi(e.target.checked)}
-                />
-                Use AI to find more
-              </label>
-              <p className="privacy-hint">
-                Your request text is sent to an AI service only when checked.
-              </p>
+            <div aria-live="polite">
+              {statusMessage && (
+                <div
+                  className={`status-banner ${
+                    statusMessage.type === 'warning'
+                      ? 'status-banner-warning'
+                      : 'status-banner-info'
+                  }`}
+                  role="status"
+                >
+                  {statusMessage.text}
+                </div>
+              )}
             </div>
-          </div>
+          </section>
 
-          <div aria-live="polite">
-            {statusMessage && (
-              <div
-                className={`status-banner ${
-                  statusMessage.type === 'warning'
-                    ? 'status-banner-warning'
-                    : 'status-banner-info'
-                }`}
-                role="status"
-              >
-                {statusMessage.text}
-              </div>
-            )}
-          </div>
-        </section>
+          {hasReviewed && (
+            <>
+              <section className="section-block" aria-labelledby="evidence-heading">
+                <div className="section-header-row">
+                  <div>
+                    <span className="eyebrow">Evidence map · 02 – 03</span>
+                    <h2 id="evidence-heading" className="section-heading">
+                      What the request actually says
+                    </h2>
+                  </div>
 
-        {hasReviewed && (
-          <>
-            <section className="panel summary-bar" aria-label="Findings summary">
-              <div className="counts-list" aria-live="polite">
-                <span className="count-pill badge-confirmed">
-                  ✓ {counts.confirmed} confirmed
-                </span>
-                <span className="count-pill badge-unclear">
-                  ? {counts.unclear} unclear
-                </span>
-                <span className="count-pill badge-missing">
-                  — {counts.missing} missing
-                </span>
-                {discardedAiCount > 0 && (
-                  <span className="count-pill badge-missing">
-                    {discardedAiCount} AI suggestion{discardedAiCount === 1 ? '' : 's'} discarded (quote not found)
+                  <div className="metric-strip" aria-live="polite">
+                    <div className="metric-item">
+                      <span className="metric-value metric-confirmed">
+                        {formatPad(counts.confirmed)}
+                      </span>
+                      <span>Confirmed</span>
+                    </div>
+                    <div className="metric-item">
+                      <span className="metric-value metric-unclear">
+                        {formatPad(counts.unclear)}
+                      </span>
+                      <span>Unclear</span>
+                    </div>
+                    <div className="metric-item">
+                      <span className="metric-value metric-missing">
+                        {formatPad(counts.missing)}
+                      </span>
+                      <span>Missing</span>
+                    </div>
+                    {discardedAiCount > 0 && (
+                      <span className="discarded-pill">
+                        {discardedAiCount} AI suggestion{discardedAiCount === 1 ? '' : 's'} discarded (quote not found)
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="evidence-grid">
+                  <HighlightedText
+                    originalText={reviewedText}
+                    findings={findings}
+                  />
+                  <FindingsPanel
+                    findings={findings}
+                    counts={counts}
+                    onEditFinding={handleEditFinding}
+                    onDeleteFinding={handleDeleteFinding}
+                  />
+                </div>
+              </section>
+
+              <section className="section-block" aria-labelledby="outputs-heading">
+                <div className="section-header-row">
+                  <div>
+                    <span className="eyebrow">Brief assembly · 03 – 03</span>
+                    <h2 id="outputs-heading" className="section-heading">
+                      Ready for a client conversation
+                    </h2>
+                  </div>
+                  <span className="status-dot-row" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    <span className="dot dot-accent" aria-hidden="true" />
+                    Editable outputs
                   </span>
-                )}
-              </div>
-            </section>
+                </div>
 
-            <div className="review-grid">
-              <HighlightedText originalText={reviewedText} findings={findings} />
-              <FindingsPanel
-                findings={findings}
-                counts={counts}
-                onEditFinding={handleEditFinding}
-                onDeleteFinding={handleDeleteFinding}
-              />
-            </div>
+                <div className="outputs-grid">
+                  <OutputCard
+                    id="output-brief"
+                    stepNum="01"
+                    kicker="Scope baseline"
+                    title="Draft brief"
+                    value={displayedOutputs.draftBrief}
+                    isManuallyEdited={manualOutputs.draftBrief !== null}
+                    onChange={(val) =>
+                      setManualOutputs((prev) => ({ ...prev, draftBrief: val }))
+                    }
+                    onReset={() =>
+                      setManualOutputs((prev) => ({ ...prev, draftBrief: null }))
+                    }
+                  />
 
-            <section className="outputs-section" aria-labelledby="outputs-heading">
-              <div className="outputs-header">
-                <h2 id="outputs-heading" className="outputs-title">
-                  Editable outputs
-                </h2>
-                <p className="outputs-subtitle">
-                  Edit any finding above to regenerate, or edit these textareas directly before copying.
-                </p>
-              </div>
+                  <OutputCard
+                    id="output-checklist"
+                    stepNum="02"
+                    kicker="Work to confirm"
+                    title="Deliverables checklist"
+                    value={displayedOutputs.checklist}
+                    isManuallyEdited={manualOutputs.checklist !== null}
+                    onChange={(val) =>
+                      setManualOutputs((prev) => ({ ...prev, checklist: val }))
+                    }
+                    onReset={() =>
+                      setManualOutputs((prev) => ({ ...prev, checklist: null }))
+                    }
+                  />
 
-              <div className="outputs-grid">
-                <OutputCard
-                  id="output-brief"
-                  title="Draft brief"
-                  description="Built strictly from Confirmed quotes. Missing items read To be confirmed."
-                  value={displayedOutputs.draftBrief}
-                  isManuallyEdited={manualOutputs.draftBrief !== null}
-                  onChange={(val) =>
-                    setManualOutputs((prev) => ({ ...prev, draftBrief: val }))
-                  }
-                  onReset={() =>
-                    setManualOutputs((prev) => ({ ...prev, draftBrief: null }))
-                  }
-                />
+                  <OutputCard
+                    id="output-questions"
+                    stepNum="03"
+                    kicker="Next conversation"
+                    title="Questions for the client"
+                    value={displayedOutputs.questions}
+                    isManuallyEdited={manualOutputs.questions !== null}
+                    onChange={(val) =>
+                      setManualOutputs((prev) => ({ ...prev, questions: val }))
+                    }
+                    onReset={() =>
+                      setManualOutputs((prev) => ({ ...prev, questions: null }))
+                    }
+                  />
+                </div>
+              </section>
+            </>
+          )}
 
-                <OutputCard
-                  id="output-checklist"
-                  title="Deliverables checklist"
-                  description="Confirmed scope quoted first, then To be confirmed and Clarify lines."
-                  value={displayedOutputs.checklist}
-                  isManuallyEdited={manualOutputs.checklist !== null}
-                  onChange={(val) =>
-                    setManualOutputs((prev) => ({ ...prev, checklist: val }))
-                  }
-                  onReset={() =>
-                    setManualOutputs((prev) => ({ ...prev, checklist: null }))
-                  }
-                />
-
-                <OutputCard
-                  id="output-questions"
-                  title="Questions for the client"
-                  description="Prioritized follow-ups quoting vague client wording directly."
-                  value={displayedOutputs.questions}
-                  isManuallyEdited={manualOutputs.questions !== null}
-                  onChange={(val) =>
-                    setManualOutputs((prev) => ({ ...prev, questions: val }))
-                  }
-                  onReset={() =>
-                    setManualOutputs((prev) => ({ ...prev, questions: null }))
-                  }
-                />
-              </div>
-            </section>
-          </>
-        )}
-      </main>
-
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <span>
-            Rules-based analysis runs in your browser. AI is optional and off by default.
-          </span>
-          <span>No database, no accounts, no local storage.</span>
-        </div>
-      </footer>
+          <footer className="bottom-footer">
+            <span className="status-dot-row" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              <span className="dot dot-confirmed" aria-hidden="true" />
+              Evidence stays attached
+            </span>
+            <span>
+              Rules-based analysis runs in your browser. AI is optional and off by default.
+            </span>
+            <button
+              type="button"
+              className="ghost-action"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            >
+              Back to top ↑
+            </button>
+          </footer>
+        </main>
+      </div>
     </div>
   );
 }

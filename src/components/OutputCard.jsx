@@ -2,8 +2,9 @@ import React, { useRef, useState } from 'react';
 
 export default function OutputCard({
   id,
+  stepNum,
+  kicker,
   title,
-  description,
   value,
   isManuallyEdited,
   onChange,
@@ -40,21 +41,29 @@ export default function OutputCard({
   }
 
   return (
-    <article className="panel">
-      <div className="output-card-header">
-        <label htmlFor={id} className="output-card-title">
-          {title}
-        </label>
+    <article className="studio-card">
+      <div className="card-head">
+        <div className="card-title-group">
+          <span className="card-badge" aria-hidden="true">
+            {stepNum}
+          </span>
+          <div>
+            <span className="card-kicker">{kicker}</span>
+            <label htmlFor={id} className="card-title">
+              {title}
+            </label>
+          </div>
+        </div>
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-xs"
           onClick={handleCopy}
           aria-label={`Copy ${title}`}
         >
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <p className="output-card-desc">{description}</p>
+
       <textarea
         ref={textareaRef}
         id={id}
@@ -63,7 +72,8 @@ export default function OutputCard({
         onChange={(e) => onChange(e.target.value)}
         spellCheck="false"
       />
-      <div className="output-card-footer">
+
+      <div className="output-footer">
         <span aria-live="polite">
           {copied
             ? `${title} copied to clipboard.`
@@ -72,7 +82,7 @@ export default function OutputCard({
               : 'Synced with findings'}
         </span>
         {isManuallyEdited && (
-          <button type="button" className="btn btn-sm" onClick={onReset}>
+          <button type="button" className="btn btn-xs" onClick={onReset}>
             Reset
           </button>
         )}

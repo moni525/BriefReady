@@ -1,10 +1,6 @@
 import React from 'react';
 import { STATUS, FIELD_LABELS } from '../lib/schema.js';
 
-/**
- * Split originalText into non-overlapping segments using verified [start, end) ranges.
- * Renders plain React text nodes and <mark> tags only (never dangerouslySetInnerHTML).
- */
 function buildHighlightedSegments(text, findings) {
   if (!text) return [];
 
@@ -45,7 +41,6 @@ function buildHighlightedSegments(text, findings) {
     const covering = spans.filter((s) => s.start <= start && s.end >= end);
     let chosen = null;
     if (covering.length > 0) {
-      // Prefer Unclear if overlapping so ambiguity is never hidden; otherwise Confirmed
       chosen =
         covering.find((c) => c.status === STATUS.UNCLEAR) || covering[0];
     }
@@ -72,20 +67,35 @@ export default function HighlightedText({ originalText, findings }) {
   const segments = buildHighlightedSegments(originalText, findings);
 
   return (
-    <section className="panel" aria-labelledby="original-heading">
-      <div className="panel-header">
-        <h2 id="original-heading" className="panel-title">
-          Original request
-        </h2>
-        <div className="legend-row" aria-label="Highlight legend">
-          <span className="legend-item badge-confirmed">Confirmed</span>
-          <span className="legend-item badge-unclear">Unclear</span>
+    <section className="studio-card" aria-labelledby="original-heading">
+      <div className="card-head">
+        <div className="card-title-group">
+          <span className="card-badge" aria-hidden="true">
+            01
+          </span>
+          <div>
+            <span className="card-kicker">Verbatim source</span>
+            <h3 id="original-heading" className="card-title">
+              Request trace
+            </h3>
+          </div>
         </div>
+        <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          01 / 01
+        </span>
       </div>
-      <div className="highlighted-prose" aria-label="Original request with matched phrases highlighted">
+
+      <div
+        className="trace-prose"
+        aria-label="Original request with matched phrases highlighted"
+      >
         {segments.map((seg) => {
           if (!seg.match) {
-            return <React.Fragment key={`${seg.start}-${seg.end}`}>{seg.text}</React.Fragment>;
+            return (
+              <React.Fragment key={`${seg.start}-${seg.end}`}>
+                {seg.text}
+              </React.Fragment>
+            );
           }
           const cls =
             seg.match.status === STATUS.CONFIRMED
@@ -101,6 +111,21 @@ export default function HighlightedText({ originalText, findings }) {
             </mark>
           );
         })}
+      </div>
+
+      <div className="trace-legend" aria-label="Highlight legend">
+        <span className="legend-chip">
+          <span className="dot dot-confirmed" aria-hidden="true" />
+          Confirmed phrase
+        </span>
+        <span className="legend-chip">
+          <span className="dot dot-unclear" aria-hidden="true" />
+          Unclear / needs decision
+        </span>
+      </div>
+
+      <div className="trace-callout">
+        ↳ Every highlight maps directly to a quoted finding in the register.
       </div>
     </section>
   );
