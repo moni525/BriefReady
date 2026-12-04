@@ -106,14 +106,9 @@ body {
 }
 
 /* Slim, theme-matched scrollbars */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-
 *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 *::-webkit-scrollbar-track {
@@ -123,10 +118,23 @@ body {
 *::-webkit-scrollbar-thumb {
   background-color: var(--border-strong);
   border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: var(--text-muted);
+  background-color: var(--text-secondary);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
 }
 
 :focus-visible {
@@ -1182,8 +1190,8 @@ body {
 
 .output-textarea {
   width: 100%;
-  min-height: 290px;
-  padding: 12px;
+  min-height: 360px;
+  padding: 14px 12px 18px 14px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background-color: var(--surface-inset);
