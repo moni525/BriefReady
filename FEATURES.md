@@ -10,8 +10,8 @@ Honest inventory of implemented functionality in BriefReady (Round 2: The Build)
 | Honesty rule enforcement (exact quotes + `[start, end)` indices, Missing = no quote) | Done | Verified across 16 sample requests in Vitest. |
 | Edit or delete any finding with live output regeneration | Done | Editing re-checks substring indices; deleting updates highlights and outputs immediately. |
 | Three editable output textareas (Draft brief, Deliverables checklist, Questions for client) | Done | Supports manual edits, Reset to generated, and Copy with `execCommand` fallback + "Copied" state. |
-| Grounded AI extraction (`api/extract.js` + `src/lib/verify.js`) | Done | Opt-in checkbox (off by default), 8 KB body limit, timeout/error fallback, `"AI-found, quote verified"` tag, discarded count. Live Gemini API call not run during build without a live `GEMINI_API_KEY`; tested with mocked responses in Vitest and verified fallback in browser. |
+| Grounded AI extraction (`api/extract.js` + `src/lib/verify.js`) | Done | Opt-in checkbox (off by default), 8 KB body limit, timeout/error fallback, `"AI-found, quote verified"` tag, discarded count. Tested with mocked responses in Vitest; live Gemini API call requires `GEMINI_API_KEY` on Vercel or `vercel dev`. |
 | Light and dark mode via CSS variables (no `localStorage`) | Done | Theme state lives in React memory only. |
-| Accessibility (labels, keyboard navigation, focus rings, text+color status, `aria-live`) | Done | Verified in markup and interactive browser check. |
+| Accessibility (labels, keyboard navigation, focus rings, text+color status, `aria-live`) | Done | Implemented in markup and CSS; pending interactive browser verification. |
 | Client-reply merge (Round 3 — Improvement 2) | Not started | Planned for Round 3; see `ROUND3_IMPROVEMENTS.md`. |
 | Project-type checklists, Markdown export, print view (Round 3 — Improvement 3) | Not started | Planned for Round 3; see `ROUND3_IMPROVEMENTS.md`. |
