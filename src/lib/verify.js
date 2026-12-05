@@ -65,8 +65,24 @@ const AI_CONFIRMED_ALWAYS_FIELDS = new Set([
   'hosting/domain',
 ]);
 
+function isFeatureOrNamedPageList(quote) {
+  const hasExplicitCount =
+    /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single)\s*[-–]?\s*(?:pages?|screens?|views?|tabs?)\b/i.test(
+      quote
+    );
+  if (hasExplicitCount) return false;
+  return (
+    /,/.test(quote) ||
+    /\band\b/i.test(quote) ||
+    /\b(?:form|menu|gallery|blog|dashboard|cart|checkout|login|home|about|contact|services|pricing|faq)\b/i.test(
+      quote
+    )
+  );
+}
+
 function hasExplicitEvidenceForRestrictedField(field, quote) {
   if (field === 'pages/screens') {
+    if (isFeatureOrNamedPageList(quote)) return false;
     return /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single)\s*[-–]?\s*(?:pages?|screens?|views?|tabs?)\b/i.test(
       quote
     );
@@ -181,6 +197,16 @@ export function verifyAiFindings(aiSuggestions, originalText) {
     let realSlice = originalText.slice(start, end);
 
     if (realSlice.length > MAX_AI_QUOTE_LENGTH || spansMultipleClauses(realSlice)) {
+      discardedCount += 1;
+      continue;
+    }
+
+    // Rule 5: AI must never create Pages/screens Confirmed from a list of features or named pages
+    if (
+      field === 'pages/screens' &&
+      status === STATUS.CONFIRMED &&
+      isFeatureOrNamedPageList(realSlice)
+    ) {
       discardedCount += 1;
       continue;
     }

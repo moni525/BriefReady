@@ -162,4 +162,25 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
     expect(timeline.status).toBe(STATUS.UNCLEAR);
     expect(design.status).toBe(STATUS.UNCLEAR);
   });
+
+  it('NEVER LIST PAGES AS A TOTAL: discards AI Pages/screens Confirmed from a list of features or named pages', () => {
+    const text = 'Include a menu, a booking form and a contact page.';
+    const { verified, discardedCount } = verifyAiFindings(
+      [
+        {
+          field: 'pages/screens',
+          status: 'Confirmed',
+          quote: 'a menu, a booking form and a contact page',
+        },
+        {
+          field: 'pages/screens',
+          status: 'Confirmed',
+          quote: 'a contact page',
+        },
+      ],
+      text
+    );
+    expect(discardedCount).toBe(2);
+    expect(verified).toHaveLength(0);
+  });
 });
