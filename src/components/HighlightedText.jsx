@@ -1,10 +1,10 @@
 import React from 'react';
 import { STATUS, FIELD_LABELS } from '../lib/schema.js';
 
-function buildHighlightedSegments(text, findings) {
+export function buildHighlightedSegments(text, findings) {
   if (!text) return [];
 
-  const spans = findings
+  const rawSpans = findings
     .filter(
       (f) =>
         (f.status === STATUS.CONFIRMED || f.status === STATUS.UNCLEAR) &&
@@ -18,59 +18,73 @@ function buildHighlightedSegments(text, findings) {
       start: f.start,
       end: f.end,
       status: f.status,
+      source: f.source || 'rules',
       rawField: f.field,
       field: f.displayField || FIELD_LABELS[f.field] || f.field,
     }));
 
-  if (spans.length === 0) {
+  if (rawSpans.length === 0) {
     return [{ start: 0, end: text.length, text, match: null }];
   }
 
-  const points = new Set([0, text.length]);
-  for (const s of spans) {
-    points.add(s.start);
-    points.add(s.end);
+  // Prefer the shortest quote when spans overlap, and rules before AI on equal length;
+  // do not stack overlapping marks in the rendered prose.
+  const ordered = [...rawSpans].sort((a, b) => {
+    const lenDiff = a.end - a.start - (b.end - b.start);
+    if (lenDiff !== 0) return lenDiff;
+    if (a.rawField === 'named pages' && b.field === 'Pages/screens (total)') return -1;
+    if (b.rawField === 'named pages' && a.field === 'Pages/screens (total)') return 1;
+    if (a.source !== b.source) return a.source === 'rules' ? -1 : 1;
+    return a.start - b.start;
+  });
+
+  const chosen = [];
+  for (const span of ordered) {
+    const overlapsExisting = chosen.some(
+      (c) => span.start < c.end && span.end > c.start
+    );
+    if (!overlapsExisting) {
+      const overlappingLabels = rawSpans
+        .filter((s) => s.start < span.end && s.end > span.start)
+        .map((s) => `${s.status}: ${s.field}`);
+      chosen.push({
+        ...span,
+        labels: Array.from(new Set(overlappingLabels)).join(' | '),
+      });
+    }
   }
-  const sortedPoints = Array.from(points).sort((a, b) => a - b);
+
+  chosen.sort((a, b) => a.start - b.start);
 
   const segments = [];
-  for (let i = 0; i < sortedPoints.length - 1; i += 1) {
-    const start = sortedPoints[i];
-    const end = sortedPoints[i + 1];
-    if (end <= start) continue;
-
-    const covering = spans.filter((s) => s.start <= start && s.end >= end);
-    let chosen = null;
-    if (covering.length > 0) {
-      // If a confirmed Named pages span also carries the synthetic Pages/screens (total) unclear marker,
-      // highlight the named page as Confirmed in the trace while keeping both labels in the tooltip.
-      const onlyNamedPageShadow =
-        covering.some((c) => c.status === STATUS.CONFIRMED && c.rawField === 'named pages') &&
-        covering.every(
-          (c) =>
-            (c.status === STATUS.CONFIRMED && c.rawField === 'named pages') ||
-            (c.status === STATUS.UNCLEAR && c.field === 'Pages/screens (total)')
-        );
-      if (onlyNamedPageShadow) {
-        chosen = covering.find((c) => c.status === STATUS.CONFIRMED);
-      } else {
-        chosen =
-          covering.find((c) => c.status === STATUS.UNCLEAR) || covering[0];
-      }
+  let cursor = 0;
+  for (const span of chosen) {
+    if (span.start > cursor) {
+      segments.push({
+        start: cursor,
+        end: span.start,
+        text: text.slice(cursor, span.start),
+        match: null,
+      });
     }
-
     segments.push({
-      start,
-      end,
-      text: text.slice(start, end),
-      match: chosen
-        ? {
-            status: chosen.status,
-            labels: Array.from(
-              new Set(covering.map((c) => `${c.status}: ${c.field}`))
-            ).join(' | '),
-          }
-        : null,
+      start: span.start,
+      end: span.end,
+      text: text.slice(span.start, span.end),
+      match: {
+        status: span.status,
+        labels: span.labels,
+      },
+    });
+    cursor = span.end;
+  }
+
+  if (cursor < text.length) {
+    segments.push({
+      start: cursor,
+      end: text.length,
+      text: text.slice(cursor),
+      match: null,
     });
   }
 
