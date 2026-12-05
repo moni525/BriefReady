@@ -18,7 +18,8 @@ function buildHighlightedSegments(text, findings) {
       start: f.start,
       end: f.end,
       status: f.status,
-      field: FIELD_LABELS[f.field] || f.field,
+      rawField: f.field,
+      field: f.displayField || FIELD_LABELS[f.field] || f.field,
     }));
 
   if (spans.length === 0) {
@@ -41,8 +42,21 @@ function buildHighlightedSegments(text, findings) {
     const covering = spans.filter((s) => s.start <= start && s.end >= end);
     let chosen = null;
     if (covering.length > 0) {
-      chosen =
-        covering.find((c) => c.status === STATUS.UNCLEAR) || covering[0];
+      // If a confirmed Named pages span also carries the synthetic Pages/screens (total) unclear marker,
+      // highlight the named page as Confirmed in the trace while keeping both labels in the tooltip.
+      const onlyNamedPageShadow =
+        covering.some((c) => c.status === STATUS.CONFIRMED && c.rawField === 'named pages') &&
+        covering.every(
+          (c) =>
+            (c.status === STATUS.CONFIRMED && c.rawField === 'named pages') ||
+            (c.status === STATUS.UNCLEAR && c.field === 'Pages/screens (total)')
+        );
+      if (onlyNamedPageShadow) {
+        chosen = covering.find((c) => c.status === STATUS.CONFIRMED);
+      } else {
+        chosen =
+          covering.find((c) => c.status === STATUS.UNCLEAR) || covering[0];
+      }
     }
 
     segments.push({

@@ -36,12 +36,14 @@ export const REQUIRED_DECISIONS = [
   'revisions',
 ];
 
-export const FIELD_LABELS = Object.fromEntries(
-  BRIEF_FIELDS.map((f) => [f.key, f.label])
-);
+export const FIELD_LABELS = {
+  ...Object.fromEntries(BRIEF_FIELDS.map((f) => [f.key, f.label])),
+  'named pages': 'Named pages',
+};
 
 export const ALLOWED_FIELDS = new Set([
   ...BRIEF_FIELDS.map((f) => f.key),
+  'named pages',
   'general',
 ]);
 
@@ -53,6 +55,7 @@ export const FIELD_PRIORITY = {
   timeline: 1,
   deliverable: 2,
   'pages/screens': 3,
+  'named pages': 3,
   features: 4,
   'content owner': 5,
   budget: 6,

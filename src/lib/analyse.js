@@ -112,12 +112,15 @@ const DELIVERABLE_PATTERNS = [
   /\b(?:e-?commerce\s+(?:website|site|store|shop|platform)|online\s+(?:store|shop)|marketing\s+website|portfolio\s+(?:website|site)|company\s+website|booking\s+(?:website|site|platform)|landing\s+page|web\s+application|web\s+app|webapp|mobile\s+app|android\s+app|ios\s+app|admin\s+(?:panel|dashboard)|client\s+portal|saas\s+(?:platform|app)|website\s+redesign|site\s+redesign|brand\s+(?:identity|kit)|pitch\s+deck|prototype|mvp|website|web\s+site|dashboard|portal|logo|brochure|app)\b/gi,
 ];
 
-const PAGES_PATTERNS = [
+const PAGES_COUNT_PATTERNS = [
   /\b(?:\d+(?:\s*[-–to]+\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|do-teen|single)\s+(?:pages?|screens?|views?|tabs?)\b/gi,
-  /\b\d+-page\b/gi,
+  /\b(?:\d+|one|single)-(?:page|screen)(?:\s+(?:website|site|app))?\b/gi,
+];
+
+const NAMED_PAGES_PATTERNS = [
   /\b(?:pages?|screens?)\s*(?:are|:|-|include|including|honge)?\s*([A-Z][a-zA-Z0-9/& ]+(?:,\s*(?:and\s+)?[A-Z][a-zA-Z0-9/& ]+)+)/g,
   /\b((?:Home|About|Services|Products|Menu|Pricing|Gallery|Portfolio|Blog|FAQ|Contact|Checkout|Cart|Login|Signup|Dashboard|Profile|Settings)(?:\s*,\s*(?:and\s+)?(?:Home|About|Services|Products|Menu|Pricing|Gallery|Portfolio|Blog|FAQ|Contact|Checkout|Cart|Login|Signup|Dashboard|Profile|Settings))+)\b/gi,
-  /\b(?:Home|About|Contact|Menu|Services|Gallery|Pricing|FAQ|Product|Checkout|Cart|Profile|Onboarding|Dashboard|Login|Signup)\s+(?:page|screen)\b/gi,
+  /\b(?:Home|About|Contact|Menu|Services|Gallery|Pricing|FAQ|Product|Products|Portfolio|Blog|Checkout|Cart|Profile|Onboarding|Dashboard|Login|Signup|Settings|Team|Testimonials)\s+(?:page|screen)\b/gi,
 ];
 
 const FEATURE_PATTERNS = [
@@ -273,9 +276,14 @@ export function analyseRequest(rawText) {
       })
     );
   }
-  for (const re of PAGES_PATTERNS) {
+  for (const re of PAGES_COUNT_PATTERNS) {
     rawFindings.push(...collectRegexMatches(text, re, 'pages/screens', STATUS.CONFIRMED));
   }
+  const namedPageMatches = [];
+  for (const re of NAMED_PAGES_PATTERNS) {
+    namedPageMatches.push(...collectRegexMatches(text, re, 'named pages', STATUS.CONFIRMED));
+  }
+  rawFindings.push(...namedPageMatches);
   for (const re of FEATURE_PATTERNS) {
     rawFindings.push(...collectRegexMatches(text, re, 'features', STATUS.CONFIRMED));
   }
@@ -331,6 +339,31 @@ export function analyseRequest(rawText) {
   }
 
   const deduped = dedupeFindings(rawFindings);
+
+  // FIX 1: If specific pages are named without an explicit total page count,
+  // add a separate Unclear finding for "Pages/screens (total)".
+  const hasExplicitPageCount = deduped.some(
+    (f) => f.status === STATUS.CONFIRMED && f.field === 'pages/screens'
+  );
+  const confirmedNamedPages = deduped.filter(
+    (f) => f.status === STATUS.CONFIRMED && f.field === 'named pages'
+  );
+
+  if (!hasExplicitPageCount && confirmedNamedPages.length > 0) {
+    const firstNamed = confirmedNamedPages[0];
+    const quotedList = confirmedNamedPages.map((p) => `"${p.quote}"`).join(', ');
+    deduped.push({
+      status: STATUS.UNCLEAR,
+      field: 'pages/screens',
+      displayField: 'Pages/screens (total)',
+      quote: firstNamed.quote,
+      start: firstNamed.start,
+      end: firstNamed.end,
+      source: 'rules',
+      reason: 'Only some pages are named; the total number is not stated',
+      question: `You named ${quotedList}. Is that the complete list of pages, or are more needed?`,
+    });
+  }
 
   // Check which of the 12 required decisions have any Confirmed or Unclear match
   const coveredRequired = new Set(deduped.map((f) => f.field));

@@ -136,7 +136,8 @@ export default function FindingsPanel({
       ) : (
         <ul className="findings-list">
           {visibleFindings.map((finding) => {
-            const fieldLabel = FIELD_LABELS[finding.field] || finding.field;
+            const fieldLabel =
+              finding.displayField || FIELD_LABELS[finding.field] || finding.field;
             const isEditing = editingId === finding.id;
 
             return (

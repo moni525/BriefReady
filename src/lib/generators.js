@@ -32,6 +32,12 @@ export function generateDraftBrief(findings, originalText = '') {
   const lines = BRIEF_FIELDS.map(({ key, label }) => {
     const quotes = confirmedByField.get(key);
     if (!quotes || quotes.length === 0) {
+      if (key === 'pages/screens') {
+        const namedPages = confirmedByField.get('named pages');
+        if (namedPages && namedPages.length > 0) {
+          return `${label}: To be confirmed (named so far: ${quoteList(namedPages)})`;
+        }
+      }
       return `${label}: To be confirmed`;
     }
     return `${label}: ${quoteList(quotes)}`;
@@ -39,7 +45,7 @@ export function generateDraftBrief(findings, originalText = '') {
 
   if (unclearItems.length > 0) {
     const unclearSummary = unclearItems
-      .map((u) => `"${u.quote.trim()}" (${FIELD_LABELS[u.field] || u.field})`)
+      .map((u) => `"${u.quote.trim()}" (${u.displayField || FIELD_LABELS[u.field] || u.field})`)
       .join('; ');
     lines.push('');
     lines.push(`Unclear wording to resolve: ${unclearSummary}`);
@@ -74,6 +80,7 @@ export function generateChecklist(findings) {
   const confirmedRank = {
     deliverable: 1,
     'pages/screens': 2,
+    'named pages': 2,
     features: 3,
     platform: 4,
     timeline: 5,
@@ -114,7 +121,7 @@ export function generateChecklist(findings) {
   );
 
   for (const item of sortedUnclear) {
-    const label = FIELD_LABELS[item.field] || item.field;
+    const label = item.displayField || FIELD_LABELS[item.field] || item.field;
     const reasonText = item.reason ? ` — ${item.reason}` : '';
     lines.push(`[ ] Clarify: "${item.quote.trim()}" (${label})${reasonText}`);
   }

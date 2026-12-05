@@ -5,6 +5,8 @@ const FIELD_ALIASES = {
   deliverable: 'deliverable',
   deliverables: 'deliverable',
   'pages/screens': 'pages/screens',
+  'pages/screens (total)': 'pages/screens',
+  'named pages': 'named pages',
   pages: 'pages/screens',
   screens: 'pages/screens',
   features: 'features',
