@@ -91,6 +91,10 @@ export default function FindingsPanel({
         </select>
       </div>
 
+      <p className="finding-subnote" style={{ marginBottom: 10 }}>
+        Confirmed = the client said it. Unclear = said, but vague. Missing = not mentioned.
+      </p>
+
       <div className="filter-tabs" role="group" aria-label="Filter findings by status">
         <button
           type="button"
