@@ -2,13 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { analyseRequest, validateRequestInput } from './lib/analyse.js';
 import { verifyAiFindings, mergeFindingsWithStats } from './lib/verify.js';
 import { generateAllOutputs } from './lib/generators.js';
+import { EXAMPLE_REQUESTS, getExampleById } from './lib/examples.js';
 import { MAX_REQUEST_CHARS, STATUS } from './lib/schema.js';
 import HighlightedText from './components/HighlightedText.jsx';
 import FindingsPanel from './components/FindingsPanel.jsx';
 import OutputCard from './components/OutputCard.jsx';
-
-const EXAMPLE_REQUEST =
-  'Build a clean website for my neighborhood coffee shop. Include a menu, a booking form and a contact page. I want it live in about 3 weeks. Keep it modern and easy to use. I will send the logo and photos.';
 
 function formatPad(n) {
   return String(n).padStart(2, '0');
@@ -17,6 +15,7 @@ function formatPad(n) {
 export default function App() {
   const [theme, setTheme] = useState('dark');
   const [inputText, setInputText] = useState('');
+  const [selectedExample, setSelectedExample] = useState('');
   const [reviewedText, setReviewedText] = useState('');
   const [findings, setFindings] = useState([]);
   const [hasReviewed, setHasReviewed] = useState(false);
@@ -89,8 +88,8 @@ export default function App() {
         : generatedOutputs.questions,
   };
 
-  async function handleReview() {
-    const validation = validateRequestInput(inputText);
+  async function runReview(textToReview) {
+    const validation = validateRequestInput(textToReview);
     if (!validation.ok) {
       setStatusMessage({
         type: 'warning',
@@ -99,8 +98,8 @@ export default function App() {
       return;
     }
 
-    const ruleFindings = analyseRequest(inputText);
-    setReviewedText(inputText);
+    const ruleFindings = analyseRequest(textToReview);
+    setReviewedText(textToReview);
     setFindings(ruleFindings);
     setHasReviewed(true);
     setDiscardedAiCount(0);
@@ -117,7 +116,7 @@ export default function App() {
       const response = await fetch('/api/extract', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: inputText }),
+        body: JSON.stringify({ text: textToReview }),
       });
 
       const payload = await response.json().catch(() => ({}));
@@ -133,7 +132,7 @@ export default function App() {
 
       const { verified, discardedCount } = verifyAiFindings(
         payload.findings,
-        inputText
+        textToReview
       );
       const {
         findings: merged,
@@ -165,13 +164,22 @@ export default function App() {
     }
   }
 
-  function handleLoadExample() {
-    setInputText(EXAMPLE_REQUEST);
-    setStatusMessage(null);
+  function handleReview() {
+    return runReview(inputText);
+  }
+
+  function handleSelectExample(e) {
+    const id = e.target.value;
+    setSelectedExample(id);
+    const example = getExampleById(id);
+    if (!example) return;
+    setInputText(example.text);
+    runReview(example.text);
   }
 
   function handleClear() {
     setInputText('');
+    setSelectedExample('');
     setReviewedText('');
     setFindings([]);
     setHasReviewed(false);
@@ -420,14 +428,24 @@ export default function App() {
               </div>
 
               <div className="card-actions-inline">
-                <button
-                  type="button"
-                  className="ghost-action"
-                  onClick={handleLoadExample}
+                <label htmlFor="example-select" className="sr-only">
+                  Load example request
+                </label>
+                <select
+                  id="example-select"
+                  className="field-select"
+                  value={selectedExample}
+                  onChange={handleSelectExample}
                   disabled={isAiLoading}
+                  aria-label="Load example"
                 >
-                  ↻ Load example
-                </button>
+                  <option value="">Load example...</option>
+                  {EXAMPLE_REQUESTS.map((ex) => (
+                    <option key={ex.id} value={ex.id}>
+                      {ex.label}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   className="ghost-action"
