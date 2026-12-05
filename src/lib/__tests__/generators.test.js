@@ -66,6 +66,31 @@ describe('Output generators', () => {
     // Simulate deleting the deliverable finding
     const withoutDeliverable = initial.filter((f) => f.field !== 'deliverable');
     const brief = generateDraftBrief(withoutDeliverable, input);
+    const checklist = generateChecklist(withoutDeliverable);
+    const questions = generateClientQuestions(withoutDeliverable);
     expect(brief).toContain('Deliverable: To be confirmed');
+    expect(checklist).not.toContain('[ ] Deliverable: "website"');
+    expect(questions).toContain('"quickly"');
+
+    // Simulate editing the deliverable finding quote
+    const edited = initial.map((f) =>
+      f.field === 'deliverable' ? { ...f, quote: 'marketing website' } : f
+    );
+    expect(generateDraftBrief(edited, input)).toContain('Deliverable: "marketing website"');
+    expect(generateChecklist(edited)).toContain('[ ] Deliverable: "marketing website"');
+  });
+
+  it('Draft brief and client questions show named-so-far wording when total page count is missing', () => {
+    const input =
+      'Build a clean website for my neighborhood coffee shop. Include a menu, a booking form and a contact page. I want it live in about 3 weeks. Keep it modern and easy to use. I will send the logo and photos.';
+    const findings = analyseRequest(input);
+    const brief = generateDraftBrief(findings, input);
+    const questions = generateClientQuestions(findings);
+
+    expect(brief).toContain('Pages/screens: To be confirmed (named so far: "contact page")');
+    expect(questions).toContain(
+      'You named "contact page". Is that the complete list of pages, or are more needed?'
+    );
+    expect(questions).toContain('"menu"');
   });
 });
