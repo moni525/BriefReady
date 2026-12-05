@@ -153,8 +153,11 @@ export default function FindingsPanel({
                     </span>
                     <span className="field-label-text">{fieldLabel}</span>
                     {finding.source === 'ai' && (
-                      <span className="source-tag source-tag-ai">
-                        AI-found, quote verified
+                      <span
+                        className="source-tag source-tag-ai"
+                        title="The quote appears in your text. Check that it supports the finding."
+                      >
+                        AI-found, quote exists in request
                       </span>
                     )}
                     {finding.edited && <span className="source-tag">Edited</span>}
