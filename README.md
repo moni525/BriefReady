@@ -2,7 +2,7 @@
 
 Paste one vague client project request and get an honest, editable project brief, deliverables checklist, and prioritized client follow-up questions. BriefReady separates what the client actually said from what is unclear or missing.
 
-**Live demo:** `https://briefready.vercel.app` _(placeholder — deploy on Vercel to replace with your live URL)_
+**Live demo:** https://briefready-puce.vercel.app
 
 ## The Honesty Rule
 
