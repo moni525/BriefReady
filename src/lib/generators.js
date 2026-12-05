@@ -198,3 +198,22 @@ export function generateAllOutputs(findings, originalText) {
     questions: generateClientQuestions(findings),
   };
 }
+
+/**
+ * Combine Draft brief, Deliverables checklist, and Questions for the client
+ * under clear Markdown headings for "Copy all" and "Download .md".
+ */
+export function buildCombinedBriefMarkdown({ draftBrief, checklist, questions }) {
+  return [
+    '# Project Brief (BriefReady)',
+    '',
+    '## Draft Brief',
+    draftBrief || '',
+    '',
+    '## Deliverables Checklist',
+    checklist || '',
+    '',
+    '## Questions for the Client',
+    questions || '',
+  ].join('\n');
+}

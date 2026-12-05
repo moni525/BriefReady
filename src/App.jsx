@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { analyseRequest, validateRequestInput } from './lib/analyse.js';
 import { verifyAiFindings, mergeFindingsWithStats } from './lib/verify.js';
-import { generateAllOutputs } from './lib/generators.js';
+import {
+  generateAllOutputs,
+  buildCombinedBriefMarkdown,
+} from './lib/generators.js';
 import { EXAMPLE_REQUESTS, getExampleById } from './lib/examples.js';
 import { MAX_REQUEST_CHARS, STATUS } from './lib/schema.js';
 import HighlightedText from './components/HighlightedText.jsx';
@@ -25,6 +28,7 @@ export default function App() {
   const [discardedAiCount, setDiscardedAiCount] = useState(0);
   const [duplicateAiCount, setDuplicateAiCount] = useState(0);
   const [statusMessage, setStatusMessage] = useState(null);
+  const [copiedAll, setCopiedAll] = useState(false);
 
   const [manualOutputs, setManualOutputs] = useState({
     draftBrief: null,
@@ -244,6 +248,58 @@ export default function App() {
   function handleDeleteFinding(id) {
     setFindings((prev) => prev.filter((item) => item.id !== id));
     setManualOutputs({ draftBrief: null, checklist: null, questions: null });
+  }
+
+  async function handleCopyAll() {
+    const combined = buildCombinedBriefMarkdown(displayedOutputs);
+    let ok = false;
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(combined);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (!ok) {
+      const temp = document.createElement('textarea');
+      temp.value = combined;
+      temp.setAttribute('readonly', '');
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      } finally {
+        document.body.removeChild(temp);
+      }
+    }
+
+    if (ok) {
+      setCopiedAll(true);
+      window.setTimeout(() => setCopiedAll(false), 2000);
+    }
+  }
+
+  function handleDownloadMarkdown() {
+    const combined = buildCombinedBriefMarkdown(displayedOutputs);
+    const blob = new Blob([combined], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'brief.md';
+    document.body.appendChild(link);
+    try {
+      link.click();
+    } finally {
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 100);
+    }
   }
 
   function toggleTheme() {
@@ -584,10 +640,29 @@ export default function App() {
                       Ready for a client conversation
                     </h2>
                   </div>
-                  <span className="status-dot-row" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                    <span className="dot dot-accent" aria-hidden="true" />
-                    Editable outputs
-                  </span>
+                  <div className="card-actions-inline">
+                    <span className="status-dot-row" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                      <span className="dot dot-accent" aria-hidden="true" />
+                      Editable outputs
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      onClick={handleCopyAll}
+                    >
+                      {copiedAll ? 'Copied all' : 'Copy all'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      onClick={handleDownloadMarkdown}
+                    >
+                      Download .md
+                    </button>
+                    <span className="sr-only" aria-live="polite">
+                      {copiedAll ? 'Brief, checklist, and questions copied to clipboard.' : ''}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="outputs-grid">
