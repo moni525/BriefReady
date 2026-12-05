@@ -1,4 +1,5 @@
 import {
+  MAX_REQUEST_CHARS,
   STATUS,
   REQUIRED_DECISIONS,
   ALLOWED_FIELDS,
@@ -257,6 +258,27 @@ const AMBIGUOUS_SCOPE_NOUN_RULE = {
 };
 
 /**
+ * Validate raw request input before running analysis.
+ * @param {string} rawText
+ * @returns {{ ok: boolean, error?: string }}
+ */
+export function validateRequestInput(rawText) {
+  if (typeof rawText !== 'string' || rawText.trim() === '') {
+    return {
+      ok: false,
+      error: 'Please paste a client project request first, or click "Load example" to try one.',
+    };
+  }
+  if (rawText.length > MAX_REQUEST_CHARS) {
+    return {
+      ok: false,
+      error: `Request is ${rawText.length.toLocaleString()} characters, which exceeds the ${MAX_REQUEST_CHARS.toLocaleString()}-character limit. Please shorten it and try again.`,
+    };
+  }
+  return { ok: true };
+}
+
+/**
  * Pure analysis engine. Extracts confirmed statements, flags unclear/vague terms,
  * and adds Missing items for any of the 12 required decisions not matched.
  *
@@ -264,7 +286,11 @@ const AMBIGUOUS_SCOPE_NOUN_RULE = {
  * @returns {Array<{id: string, status: string, field: string, quote: string, start: number, end: number, source: 'rules', reason?: string, question?: string}>}
  */
 export function analyseRequest(rawText) {
-  if (typeof rawText !== 'string' || rawText.trim() === '') {
+  if (
+    typeof rawText !== 'string' ||
+    rawText.trim() === '' ||
+    rawText.length > MAX_REQUEST_CHARS
+  ) {
     return [];
   }
 

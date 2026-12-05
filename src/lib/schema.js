@@ -1,3 +1,5 @@
+export const MAX_REQUEST_CHARS = 10000;
+
 export const STATUS = {
   CONFIRMED: 'Confirmed',
   UNCLEAR: 'Unclear',

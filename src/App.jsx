@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { analyseRequest } from './lib/analyse.js';
+import { analyseRequest, validateRequestInput } from './lib/analyse.js';
 import { verifyAiFindings, mergeFindings } from './lib/verify.js';
 import { generateAllOutputs } from './lib/generators.js';
-import { STATUS } from './lib/schema.js';
+import { MAX_REQUEST_CHARS, STATUS } from './lib/schema.js';
 import HighlightedText from './components/HighlightedText.jsx';
 import FindingsPanel from './components/FindingsPanel.jsx';
 import OutputCard from './components/OutputCard.jsx';
@@ -89,10 +89,11 @@ export default function App() {
   };
 
   async function handleReview() {
-    if (!inputText.trim()) {
+    const validation = validateRequestInput(inputText);
+    if (!validation.ok) {
       setStatusMessage({
         type: 'warning',
-        text: 'Please paste a client project request first, or click "Load example" to try one.',
+        text: validation.error,
       });
       return;
     }
@@ -444,6 +445,9 @@ export default function App() {
               />
               <span className="char-counter" aria-live="off">
                 {inputText.length} CHARS
+                {inputText.length > MAX_REQUEST_CHARS
+                  ? ` (over ${MAX_REQUEST_CHARS.toLocaleString()} limit)`
+                  : ''}
               </span>
             </div>
 
