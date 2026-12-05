@@ -26,7 +26,7 @@ npm run dev
 
 Open the local URL printed by Vite (typically `http://localhost:5173`).
 
-- Pure rules-based analysis works immediately in `npm run dev`.
+- Pure rules-based analysis works immediately in `npm run dev` (up to 10,000 characters per request, rendered safely as plain text).
 - To also run the optional local Node/Express AI proxy (`server/index.js` on port `3001`), set `GEMINI_API_KEY` in `.env` or `.env.local`, then run in a second terminal:
   ```bash
   npm run server
@@ -42,7 +42,7 @@ npm run build
 
 ## Architecture & AI Model
 
-- **Client-side rules engine (`src/lib/analyse.js`):** Runs deterministically in the browser with zero network calls or persistence.
+- **Client-side rules engine (`src/lib/analyse.js`):** Runs deterministically in the browser with zero network calls or persistence. Separates named pages (`Named pages`) from total page counts (`Pages/screens (total)`), flags ambiguous scope nouns (`menu`, `gallery`, `blog`, `dashboard`) as Unclear, and enforces a 10,000-character input limit.
 - **Server-side AI proxy (`server/index.js` for local Express dev, `api/extract.js` for Vercel serverless):** Exposes `POST /api/extract` with an 8 KB payload limit, input validation, and a 12-second timeout. Reads `GEMINI_API_KEY` solely from server environment variables and never exposes it to the browser.
 - **AI model used:** Google Gemini `gemini-2.5-flash` (called via the Gemini `generateContent` REST API with `responseMimeType: "application/json"` and `temperature: 0.1`), prompted to return **only** a JSON array of `{field, status, quote}` and never invent details.
 - **Quote verifier (`src/lib/verify.js`):** Accepts an AI finding only if its `quote` is an exact substring (case-insensitive allowed, storing the real slice from the original text and `[start, end)` indices) of the pasted request. Unverified suggestions are discarded and counted, and the brief/checklist/questions generators read only verified findings.
