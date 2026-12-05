@@ -48,6 +48,12 @@ function spansMultipleClauses(quote) {
   return false;
 }
 
+const VAGUE_TERM_IN_QUOTE_RE =
+  /\b(?:clean|modern|minimal|minimalist|sleek|professional|nice|beautiful|attractive|easy(?:\s+to\s+use)?|simple|user-friendly|intuitive|fast|quickly|asap|soon|urgent|urgently|about|around|roughly|approximately|a\s+few|some|several|many)\b|\betc\.?(?=\s|$|[.,;!?])/i;
+
+const LEADING_VAGUE_MODIFIER_RE =
+  /^(?:clean|modern|minimal|minimalist|sleek|professional|nice|beautiful|attractive|simple|fast)\s+/i;
+
 const AI_CONFIRMED_ALWAYS_FIELDS = new Set([
   'deliverable',
   'features',
@@ -171,8 +177,8 @@ export function verifyAiFindings(aiSuggestions, originalText) {
       continue;
     }
 
-    const end = start + rawQuote.length;
-    const realSlice = originalText.slice(start, end);
+    let end = start + rawQuote.length;
+    let realSlice = originalText.slice(start, end);
 
     if (realSlice.length > MAX_AI_QUOTE_LENGTH || spansMultipleClauses(realSlice)) {
       discardedCount += 1;
@@ -181,6 +187,33 @@ export function verifyAiFindings(aiSuggestions, originalText) {
 
     let effectiveStatus = status;
     let downgradeReason = null;
+
+    if (effectiveStatus === STATUS.CONFIRMED && VAGUE_TERM_IN_QUOTE_RE.test(realSlice)) {
+      if (AI_CONFIRMED_ALWAYS_FIELDS.has(field)) {
+        // Attempt to trim leading vague modifiers (e.g. "simple booking form" -> "booking form")
+        let trimmedStart = start;
+        let candidate = realSlice;
+        let m = candidate.match(LEADING_VAGUE_MODIFIER_RE);
+        while (m) {
+          trimmedStart += m[0].length;
+          candidate = originalText.slice(trimmedStart, end);
+          m = candidate.match(LEADING_VAGUE_MODIFIER_RE);
+        }
+        if (candidate.trim() && !VAGUE_TERM_IN_QUOTE_RE.test(candidate)) {
+          start = trimmedStart;
+          realSlice = candidate;
+        } else {
+          effectiveStatus = STATUS.UNCLEAR;
+          downgradeReason =
+            'AI quote contains vague wording and needs clarification.';
+        }
+      } else {
+        effectiveStatus = STATUS.UNCLEAR;
+        downgradeReason =
+          'AI quote contains vague or approximate wording and needs clarification.';
+      }
+    }
+
     if (
       effectiveStatus === STATUS.CONFIRMED &&
       !AI_CONFIRMED_ALWAYS_FIELDS.has(field) &&

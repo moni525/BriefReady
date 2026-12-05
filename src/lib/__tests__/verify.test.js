@@ -140,4 +140,26 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
     expect(verified).toHaveLength(1);
     expect(verified[0].quote).toBe('loyalty program');
   });
+
+  it('VAGUE WORDS INSIDE QUOTES: trims leading vague words or downgrades to Unclear', () => {
+    const text = 'Need a simple loyalty program and launch in about 3 weeks with modern dark mode.';
+    const { verified } = verifyAiFindings(
+      [
+        { field: 'features', status: 'Confirmed', quote: 'simple loyalty program' },
+        { field: 'timeline', status: 'Confirmed', quote: 'about 3 weeks' },
+        { field: 'design direction', status: 'Confirmed', quote: 'modern dark mode' },
+      ],
+      text
+    );
+    const feat = verified.find((v) => v.field === 'features');
+    const timeline = verified.find((v) => v.field === 'timeline');
+    const design = verified.find((v) => v.field === 'design direction');
+
+    expect(feat.status).toBe(STATUS.CONFIRMED);
+    expect(feat.quote).toBe('loyalty program');
+    expect(text.slice(feat.start, feat.end)).toBe('loyalty program');
+
+    expect(timeline.status).toBe(STATUS.UNCLEAR);
+    expect(design.status).toBe(STATUS.UNCLEAR);
+  });
 });
