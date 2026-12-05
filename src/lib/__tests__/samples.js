@@ -163,7 +163,6 @@ export const SAMPLE_REQUESTS = [
     text: 'Can you create a nice, attractive portfolio website for me soon? Easy to update, maybe some animations and a blog.',
     expectedConfirmed: [
       { field: 'deliverable', quote: 'portfolio website' },
-      { field: 'features', quote: 'blog' },
     ],
     expectedUnclear: [
       { field: 'design direction', quote: 'nice' },
@@ -171,6 +170,7 @@ export const SAMPLE_REQUESTS = [
       { field: 'timeline', quote: 'soon' },
       { field: 'features', quote: 'Easy' },
       { field: 'pages/screens', quote: 'some' },
+      { field: 'features', quote: 'blog' },
     ],
     expectedMissingFields: ['platform', 'budget', 'content owner', 'definition of done', 'audience', 'hosting/domain', 'revisions'],
   },

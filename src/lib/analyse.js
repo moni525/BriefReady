@@ -127,7 +127,7 @@ const FEATURE_PATTERNS = [
   /\b(?:contact\s+form|enquir(?:y|ies)\s+form|inquir(?:y|ies)\s+form|lead\s+form|booking\s+form|order\s+form|signup\s+form|feedback\s+form)\b/gi,
   /\b(?:user\s+login|login\s*(?:\/|and)\s*signup|authentication|otp\s+login|google\s+login|role-based\s+access)\b/gi,
   /\b(?:payment\s+gateway|online\s+payments?|upi\s+payments?|upi|razorpay|stripe|paypal|shopping\s+cart|add\s+to\s+cart|checkout\s+flow|wishlist|inventory\s+tracking|order\s+tracking|invoicing|billing)\b/gi,
-  /\b(?:whatsapp\s+(?:integration|chat|button|ordering)|google\s+maps|calendar\s+booking|appointment\s+booking|slot\s+booking|email\s+notifications?|push\s+notifications?|sms\s+alerts?|search\s+and\s+filter|search\s+bar|filters?|blog|cms|newsletter|analytics|dark\s+mode|multi-?lingual|multilingual|pdf\s+export|csv\s+export|qr\s+code|reviews\s+and\s+ratings|live\s+chat|chatbot)\b/gi,
+  /\b(?:whatsapp\s+(?:integration|chat|button|ordering)|google\s+maps|calendar\s+booking|appointment\s+booking|slot\s+booking|email\s+notifications?|push\s+notifications?|sms\s+alerts?|search\s+and\s+filter|search\s+bar|filters?|cms|newsletter|analytics|dark\s+mode|multi-?lingual|multilingual|pdf\s+export|csv\s+export|qr\s+code|reviews\s+and\s+ratings|live\s+chat|chatbot)\b/gi,
 ];
 
 const PLATFORM_PATTERNS = [
@@ -248,6 +248,14 @@ const VAGUE_RULES = [
   },
 ];
 
+// FIX 2: Ambiguous scope nouns that could be a page, a section, or a feature
+const AMBIGUOUS_SCOPE_NOUN_RULE = {
+  regex: /\b(?:menu|gallery|blog|dashboard|catalog|catalogue|testimonials|faq)\b/gi,
+  field: 'features',
+  reason: 'Could be a page, a section or a feature',
+  question: (q) => `You mentioned "${q}" — should this be a separate page, a section on an existing page, or an interactive feature?`,
+};
+
 /**
  * Pure analysis engine. Extracts confirmed statements, flags unclear/vague terms,
  * and adds Missing items for any of the 12 required decisions not matched.
@@ -266,9 +274,16 @@ export function analyseRequest(rawText) {
   for (const re of DELIVERABLE_PATTERNS) {
     rawFindings.push(
       ...collectRegexMatches(text, re, 'deliverable', STATUS.CONFIRMED, (quote, match, fullText) => {
-        if (quote.toLowerCase() === 'logo') {
+        const lower = quote.toLowerCase();
+        if (lower === 'logo') {
           const before = fullText.slice(Math.max(0, match.index - 24), match.index);
           if (/\b(?:send|share|provide|supply|give|have)\s+(?:the\s+|our\s+|my\s+)?$/i.test(before)) {
+            return { skip: true };
+          }
+        }
+        if (lower === 'dashboard') {
+          const before = fullText.slice(Math.max(0, match.index - 24), match.index);
+          if (/\b(?:include|with|and|plus)\s+(?:a\s+|an\s+)?$/i.test(before)) {
             return { skip: true };
           }
         }
@@ -337,6 +352,40 @@ export function analyseRequest(rawText) {
       }))
     );
   }
+
+  // FIX 2: Flag ambiguous nouns (menu, gallery, blog, dashboard, etc.) unless already
+  // part of an explicit page/screen label, deliverable, or confirmed named-page list.
+  rawFindings.push(
+    ...collectRegexMatches(
+      text,
+      AMBIGUOUS_SCOPE_NOUN_RULE.regex,
+      AMBIGUOUS_SCOPE_NOUN_RULE.field,
+      STATUS.UNCLEAR,
+      (quote, match, fullText) => {
+        const start = match.index;
+        const end = start + quote.length;
+        const after = fullText.slice(end, end + 16);
+        if (/^\s+(?:page|screen|website|site|app|platform|portal)\b/i.test(after)) {
+          return { skip: true };
+        }
+        const overlapsConfirmed = rawFindings.some(
+          (f) =>
+            f.status === STATUS.CONFIRMED &&
+            (f.field === 'deliverable' || f.field === 'named pages') &&
+            f.start >= 0 &&
+            start >= f.start &&
+            end <= f.end
+        );
+        if (overlapsConfirmed) {
+          return { skip: true };
+        }
+        return {
+          reason: AMBIGUOUS_SCOPE_NOUN_RULE.reason,
+          question: AMBIGUOUS_SCOPE_NOUN_RULE.question(quote),
+        };
+      }
+    )
+  );
 
   const deduped = dedupeFindings(rawFindings);
 
