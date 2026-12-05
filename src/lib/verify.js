@@ -37,6 +37,69 @@ const FIELD_ALIASES = {
   general: 'general',
 };
 
+const AI_CONFIRMED_ALWAYS_FIELDS = new Set([
+  'deliverable',
+  'features',
+  'platform',
+  'content owner',
+  'constraints',
+  'responsibilities',
+  'audience',
+  'hosting/domain',
+]);
+
+function hasExplicitEvidenceForRestrictedField(field, quote) {
+  if (field === 'pages/screens') {
+    return /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single)\s*[-–]?\s*(?:pages?|screens?|views?|tabs?)\b/i.test(
+      quote
+    );
+  }
+  if (field === 'timeline') {
+    const hasApproximate =
+      /\b(?:about|around|roughly|approximately|maybe|soon|asap|quickly|urgent|urgently|jaldi)\b/i.test(
+        quote
+      );
+    if (hasApproximate) return false;
+    return (
+      /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})\b/i.test(
+        quote
+      ) ||
+      /\b(?:within|in|by)\s+(?:\d+|one|two|three|four|six)\s+(?:days?|weeks?|months?)\b/i.test(
+        quote
+      ) ||
+      /\bby\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(
+        quote
+      )
+    );
+  }
+  if (field === 'budget') {
+    return /(?:₹|\$|\€|\£|Rs\.?|INR|USD)\s*\d|\b\d[\d,]*(?:\.\d+)?\s*(?:k|lakh|lakhs|lac|thousand|rupees|dollars)\b/i.test(
+      quote
+    );
+  }
+  if (field === 'design direction') {
+    return (
+      /#[0-9a-fA-F]{6}\b/.test(quote) ||
+      /\b(?:brand\s+(?:guidelines|colours|colors)|Figma|Poppins|Inter|Roboto|dark\s+mode|serif)\b/i.test(
+        quote
+      )
+    );
+  }
+  if (field === 'revisions') {
+    return /\b(?:\d+|one|two|three|four|five)\s+(?:rounds?|revisions?|cycles?|edits?)\b/i.test(
+      quote
+    );
+  }
+  if (field === 'definition of done') {
+    return (
+      /\b(?:SVG|PNG|EPS|PDF|GitHub|Figma|Play\s+Store|App\s+Store|UAT|live\s+on\s+(?:our\s+)?domain|accept\s+(?:live\s+)?(?:orders|payments))\b/i.test(
+        quote
+      ) || /\b\d+\b/.test(quote)
+    );
+  }
+  return false;
+}
+
 function normalizeField(rawField) {
   if (typeof rawField !== 'string') return null;
   const key = rawField.trim().toLowerCase();
@@ -100,20 +163,33 @@ export function verifyAiFindings(aiSuggestions, originalText) {
     const end = start + rawQuote.length;
     const realSlice = originalText.slice(start, end);
 
+    let effectiveStatus = status;
+    let downgradeReason = null;
+    if (
+      effectiveStatus === STATUS.CONFIRMED &&
+      !AI_CONFIRMED_ALWAYS_FIELDS.has(field) &&
+      !hasExplicitEvidenceForRestrictedField(field, realSlice)
+    ) {
+      effectiveStatus = STATUS.UNCLEAR;
+      downgradeReason =
+        'AI suggested Confirmed without an explicit number, date, amount, or named tool; requires confirmation.';
+    }
+
     verified.push({
       id: `ai-${i + 1}`,
-      status,
+      status: effectiveStatus,
       field,
       quote: realSlice,
       start,
       end,
       source: 'ai',
-      ...(status === STATUS.UNCLEAR
+      ...(effectiveStatus === STATUS.UNCLEAR
         ? {
             reason:
-              typeof item.reason === 'string' && item.reason.trim()
+              downgradeReason ||
+              (typeof item.reason === 'string' && item.reason.trim()
                 ? item.reason.trim()
-                : 'Flagged as ambiguous wording that needs clarification.',
+                : 'Flagged as ambiguous wording that needs clarification.'),
             question:
               typeof item.question === 'string' && item.question.trim()
                 ? item.question.trim()

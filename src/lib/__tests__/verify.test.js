@@ -97,4 +97,18 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
     expect(acceptedCount).toBe(0);
     expect(findings.filter((f) => f.source === 'ai')).toHaveLength(0);
   });
+
+  it('FIELD ALLOWLIST: downgrades AI Confirmed on restricted fields lacking explicit number/date/amount/tool to Unclear', () => {
+    const text = 'Launch next season with a flexible budget and darkish vibe.';
+    const { verified } = verifyAiFindings(
+      [
+        { field: 'timeline', status: 'Confirmed', quote: 'next season' },
+        { field: 'budget', status: 'Confirmed', quote: 'flexible budget' },
+        { field: 'design direction', status: 'Confirmed', quote: 'darkish vibe' },
+      ],
+      text
+    );
+    expect(verified).toHaveLength(3);
+    expect(verified.every((v) => v.status === STATUS.UNCLEAR)).toBe(true);
+  });
 });
