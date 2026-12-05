@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { verifyAiFindings, mergeFindings } from '../verify.js';
+import { verifyAiFindings, mergeFindings, mergeFindingsWithStats } from '../verify.js';
 import { analyseRequest } from '../analyse.js';
 import { STATUS } from '../schema.js';
 
@@ -77,5 +77,24 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
     expect(audienceConfirmed.source).toBe('ai');
     expect(audienceConfirmed.quote).toBe('working moms who commute by train');
     expect(audienceMissing).toBeUndefined();
+  });
+
+  it('RULES WIN: drops AI findings that overlap or fill the same field as a rules finding and counts duplicates', () => {
+    const text = 'Build a website with a booking form by 15 Dec.';
+    const ruleFindings = analyseRequest(text);
+    const { verified } = verifyAiFindings(
+      [
+        { field: 'deliverable', status: 'Confirmed', quote: 'website' },
+        { field: 'features', status: 'Confirmed', quote: 'booking' },
+      ],
+      text
+    );
+    const { findings, duplicateCount, acceptedCount } = mergeFindingsWithStats(
+      ruleFindings,
+      verified
+    );
+    expect(duplicateCount).toBe(2);
+    expect(acceptedCount).toBe(0);
+    expect(findings.filter((f) => f.source === 'ai')).toHaveLength(0);
   });
 });

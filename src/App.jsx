@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { analyseRequest, validateRequestInput } from './lib/analyse.js';
-import { verifyAiFindings, mergeFindings } from './lib/verify.js';
+import { verifyAiFindings, mergeFindingsWithStats } from './lib/verify.js';
 import { generateAllOutputs } from './lib/generators.js';
 import { MAX_REQUEST_CHARS, STATUS } from './lib/schema.js';
 import HighlightedText from './components/HighlightedText.jsx';
@@ -24,6 +24,7 @@ export default function App() {
   const [useAi, setUseAi] = useState(false);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [discardedAiCount, setDiscardedAiCount] = useState(0);
+  const [duplicateAiCount, setDuplicateAiCount] = useState(0);
   const [statusMessage, setStatusMessage] = useState(null);
 
   const [manualOutputs, setManualOutputs] = useState({
@@ -103,6 +104,7 @@ export default function App() {
     setFindings(ruleFindings);
     setHasReviewed(true);
     setDiscardedAiCount(0);
+    setDuplicateAiCount(0);
     setManualOutputs({ draftBrief: null, checklist: null, questions: null });
     setStatusMessage(null);
 
@@ -133,16 +135,21 @@ export default function App() {
         payload.findings,
         inputText
       );
-      const merged = mergeFindings(ruleFindings, verified);
+      const {
+        findings: merged,
+        duplicateCount,
+        acceptedCount,
+      } = mergeFindingsWithStats(ruleFindings, verified);
       setFindings(merged);
       setDiscardedAiCount(discardedCount);
+      setDuplicateAiCount(duplicateCount);
 
-      if (verified.length > 0) {
+      if (acceptedCount > 0) {
         setStatusMessage({
           type: 'info',
-          text: `AI check added ${verified.length} quote-verified finding${verified.length === 1 ? '' : 's'}.`,
+          text: `AI check added ${acceptedCount} quote-verified finding${acceptedCount === 1 ? '' : 's'}.`,
         });
-      } else if (discardedCount === 0) {
+      } else if (discardedCount === 0 && duplicateCount === 0) {
         setStatusMessage({
           type: 'info',
           text: 'AI check completed with no additional findings beyond the rules engine.',
@@ -169,6 +176,7 @@ export default function App() {
     setFindings([]);
     setHasReviewed(false);
     setDiscardedAiCount(0);
+    setDuplicateAiCount(0);
     setStatusMessage(null);
     setManualOutputs({ draftBrief: null, checklist: null, questions: null });
   }
@@ -526,6 +534,11 @@ export default function App() {
                     {discardedAiCount > 0 && (
                       <span className="discarded-pill">
                         {discardedAiCount} AI suggestion{discardedAiCount === 1 ? '' : 's'} discarded (quote not found)
+                      </span>
+                    )}
+                    {duplicateAiCount > 0 && (
+                      <span className="discarded-pill">
+                        {duplicateAiCount} AI duplicate{duplicateAiCount === 1 ? '' : 's'} dropped
                       </span>
                     )}
                   </div>

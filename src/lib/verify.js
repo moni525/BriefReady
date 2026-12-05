@@ -129,13 +129,47 @@ export function verifyAiFindings(aiSuggestions, originalText) {
   };
 }
 
+function spansOverlap(a, b) {
+  if (a.start < 0 || a.end <= a.start || b.start < 0 || b.end <= b.start) {
+    return false;
+  }
+  return a.start < b.end && a.end > b.start;
+}
+
 /**
- * Merge rule findings with verified AI findings.
- * Removes Missing placeholders for fields that now have a Confirmed or Unclear AI finding.
+ * Merge rule findings with verified AI findings while enforcing RULES WIN:
+ * AI findings never override or duplicate a rules-engine finding (same field or overlapping quote span).
+ * Returns { findings, duplicateCount, acceptedCount }.
  */
-export function mergeFindings(ruleFindings, verifiedAiFindings) {
+export function mergeFindingsWithStats(ruleFindings, verifiedAiFindings) {
   const nonMissingRules = ruleFindings.filter((f) => f.status !== STATUS.MISSING);
-  const combined = dedupeFindings([...nonMissingRules, ...verifiedAiFindings]);
+  const ruleFields = new Set(nonMissingRules.map((f) => f.field));
+
+  const keptAi = [];
+  let duplicateCount = 0;
+
+  for (const ai of verifiedAiFindings) {
+    const fillsSameField = ruleFields.has(ai.field);
+    const overlapsRuleSpan = nonMissingRules.some((r) => spansOverlap(ai, r));
+
+    if (fillsSameField || overlapsRuleSpan) {
+      duplicateCount += 1;
+      continue;
+    }
+
+    // Also prevent duplicate AI findings on the same field or overlapping spans
+    const overlapsKeptAi = keptAi.some(
+      (k) => k.field === ai.field || spansOverlap(ai, k)
+    );
+    if (overlapsKeptAi) {
+      duplicateCount += 1;
+      continue;
+    }
+
+    keptAi.push(ai);
+  }
+
+  const combined = dedupeFindings([...nonMissingRules, ...keptAi]);
 
   const covered = new Set(combined.map((f) => f.field));
   for (const requiredField of REQUIRED_DECISIONS) {
@@ -165,8 +199,20 @@ export function mergeFindings(ruleFindings, verifiedAiFindings) {
     return 0;
   });
 
-  return combined.map((item, idx) => ({
-    ...item,
-    id: item.id || `finding-${idx + 1}`,
-  }));
+  return {
+    findings: combined.map((item, idx) => ({
+      ...item,
+      id: item.id || `finding-${idx + 1}`,
+    })),
+    duplicateCount,
+    acceptedCount: keptAi.length,
+  };
+}
+
+/**
+ * Merge rule findings with verified AI findings.
+ * Removes Missing placeholders for fields that now have a Confirmed or Unclear AI finding.
+ */
+export function mergeFindings(ruleFindings, verifiedAiFindings) {
+  return mergeFindingsWithStats(ruleFindings, verifiedAiFindings).findings;
 }
