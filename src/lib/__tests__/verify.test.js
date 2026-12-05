@@ -197,6 +197,16 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
         quote: 'Include a menu, a booking form and a contact page.',
       },
       {
+        field: 'features',
+        status: 'Confirmed',
+        quote: 'Include a menu, a booking form and a contact page.',
+      },
+      {
+        field: 'deliverable',
+        status: 'Confirmed',
+        quote: 'Build a clean website for my neighborhood coffee shop.',
+      },
+      {
         field: 'timeline',
         status: 'Confirmed',
         quote: 'about 3 weeks',
@@ -205,11 +215,6 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
         field: 'budget',
         status: 'Confirmed',
         quote: '$3,000 fixed price',
-      },
-      {
-        field: 'deliverable',
-        status: 'Confirmed',
-        quote: 'clean website',
       },
       {
         field: 'audience',
@@ -223,8 +228,15 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
 
     // Made-up quote ("$3,000 fixed price") and Pages/screens feature-list Confirmed must be discarded
     expect(discardedCount).toBe(2);
-    // "about 3 weeks" (timeline) and "clean website" (trimmed -> "website", deliverable) collide with rules
-    expect(duplicateCount).toBe(2);
+    // Reused feature sentence, vague deliverable sentence, and "about 3 weeks" collide with rules
+    expect(duplicateCount).toBe(3);
+
+    // Every quote shown exists verbatim in the input
+    for (const f of findings) {
+      if (f.status !== STATUS.MISSING) {
+        expect(request.slice(f.start, f.end)).toBe(f.quote);
+      }
+    }
 
     // Pages/screens stays Unclear
     const pagesFindings = findings.filter((f) => f.field === 'pages/screens');
