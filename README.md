@@ -51,7 +51,8 @@ npm run build
   - **Confirmed allowlist:** AI can mark `Confirmed` freely only for `Deliverable`, `Features`, `Technology/platform`, `Content and assets`, `Constraints`, `Responsibilities`, `Audience`, and `Hosting and domain`. For `Pages/screens (total)`, `Timeline`, `Budget`, `Design direction`, `Revisions`, and `Definition of done`, AI requires an explicit number, date, amount, or named tool (otherwise downgraded to `Unclear`).
   - **Quote length & vague-word guard:** Quotes over 80 characters or spanning multiple clauses are discarded; leading vague words are trimmed or the finding is downgraded to `Unclear`; `Pages/screens` can never be marked `Confirmed` from a feature or named-page list.
   - **Transparent labelling:** Verified AI findings are tagged `"AI-found, quote exists in request"` with a tooltip advising the reviewer to verify the quote supports the finding, and overlapping highlights prefer the shortest quote without stacking marks.
-- **Fallback:** If `"Use AI to find more"` is off (default) or if `/api/extract` fails, the app displays a friendly message and keeps the complete rules-only analysis.
+- **Fallback & states:** Shows a loading indicator with the review button disabled while the AI call runs, and friendly status messages for empty input, requests over 10,000 characters, AI timeouts/failures (keeping the rules-only result), and AI returning no usable findings.
+- **Export & examples:** Includes a 3-example quick-load menu (vague, coffee shop, and detailed brief) that runs the review immediately, plus per-box **Copy**, **Copy all**, and **Download .md** (`brief.md`) export.
 
 ## Setting `GEMINI_API_KEY` (Optional AI Layer)
 
@@ -79,9 +80,10 @@ BriefReady/
 │   │   ├── HighlightedText.jsx # Safe text-node + <mark> highlighter for the original request
 │   │   └── OutputCard.jsx      # Editable output textarea with Copy + execCommand fallback
 │   ├── lib/
-│   │   ├── __tests__/          # Vitest tests (16 sample requests, verifier, generators, extract API)
+│   │   ├── __tests__/          # Vitest tests (samples, examples, verifier, generators, extract API, server)
 │   │   ├── analyse.js          # Pure rules-based extraction & vague-term engine (no React)
-│   │   ├── generators.js       # Draft brief, checklist, and client questions generators
+│   │   ├── examples.js         # 3 built-in example requests (vague, coffee shop, detailed)
+│   │   ├── generators.js       # Draft brief, checklist, client questions, and combined Markdown export
 │   │   ├── schema.js           # 14 brief fields, 12 required decisions, priority order
 │   │   └── verify.js           # Exact substring verifier for AI findings + merge helper
 │   ├── App.jsx

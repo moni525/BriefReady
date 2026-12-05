@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { analyseRequest } from '../analyse.js';
-import { generateDraftBrief, generateChecklist, generateClientQuestions } from '../generators.js';
+import {
+  generateDraftBrief,
+  generateChecklist,
+  generateClientQuestions,
+  buildCombinedBriefMarkdown,
+} from '../generators.js';
 
 describe('Output generators', () => {
   it('Draft brief includes all 14 fields, uses "To be confirmed" for unconfirmed fields, lists unclear wording, and ends with verbatim original request', () => {
@@ -92,5 +97,18 @@ describe('Output generators', () => {
       'You named "contact page". Is that the complete list of pages, or are more needed?'
     );
     expect(questions).toContain('"menu"');
+  });
+
+  it('buildCombinedBriefMarkdown combines brief, checklist, and questions under clear headings', () => {
+    const combined = buildCombinedBriefMarkdown({
+      draftBrief: 'Deliverable: "website"',
+      checklist: '[ ] Deliverable: "website"',
+      questions: '1. What is your budget?',
+    });
+
+    expect(combined).toContain('# Project Brief (BriefReady)');
+    expect(combined).toContain('## Draft Brief\nDeliverable: "website"');
+    expect(combined).toContain('## Deliverables Checklist\n[ ] Deliverable: "website"');
+    expect(combined).toContain('## Questions for the Client\n1. What is your budget?');
   });
 });

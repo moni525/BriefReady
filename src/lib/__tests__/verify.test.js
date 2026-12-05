@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { verifyAiFindings, mergeFindings, mergeFindingsWithStats } from '../verify.js';
+import {
+  verifyAiFindings,
+  mergeFindings,
+  mergeFindingsWithStats,
+  formatAiOutcomeMessage,
+} from '../verify.js';
 import { analyseRequest } from '../analyse.js';
 import { STATUS } from '../schema.js';
 import { buildHighlightedSegments } from '../../components/HighlightedText.jsx';
@@ -275,5 +280,41 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
     expect(marked).toHaveLength(1);
     expect(marked[0].text).toBe('booking form');
     expect(segments.map((s) => s.text).join('')).toBe(text);
+  });
+
+  it('formatAiOutcomeMessage handles timeout, failure, no usable findings, and success', () => {
+    const timedOut = formatAiOutcomeMessage({ ok: false, status: 504 });
+    expect(timedOut.type).toBe('warning');
+    expect(timedOut.text).toContain('timed out');
+    expect(timedOut.text).toContain('rules-based');
+
+    const failed = formatAiOutcomeMessage({
+      ok: false,
+      status: 503,
+      error: 'GEMINI_API_KEY is missing',
+    });
+    expect(failed.type).toBe('warning');
+    expect(failed.text).toContain('GEMINI_API_KEY is missing');
+    expect(failed.text).toContain('rules-based');
+
+    const noUsable = formatAiOutcomeMessage({
+      ok: true,
+      status: 200,
+      acceptedCount: 0,
+      discardedCount: 1,
+      duplicateCount: 2,
+    });
+    expect(noUsable.type).toBe('info');
+    expect(noUsable.text).toContain('no usable new findings');
+    expect(noUsable.text).toContain('1 discarded');
+    expect(noUsable.text).toContain('2 duplicates dropped');
+
+    const added = formatAiOutcomeMessage({
+      ok: true,
+      status: 200,
+      acceptedCount: 2,
+    });
+    expect(added.type).toBe('info');
+    expect(added.text).toContain('2 quote-verified findings');
   });
 });
