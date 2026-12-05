@@ -31,9 +31,10 @@ Allowed "field" values:
 Rules you MUST follow:
 1. NEVER invent, assume, infer, or paraphrase details.
 2. Every "quote" MUST be an exact, verbatim substring copied character-for-character from the user's input text.
-3. Use "Confirmed" only for concrete, explicit statements (numbers, named technologies, specific dates, explicit owners, named features).
-4. Use "Unclear" for subjective, vague, or ambiguous phrases (e.g. "modern", "ASAP", "a few", "like X").
-5. Return ONLY the JSON array. Do not include prose, explanations, or markdown code fences. If nothing qualifies, return [].`;
+3. Keep every "quote" short (under 80 characters, single clause only) — pick the shortest exact phrase that supports the finding, never a whole multi-clause sentence.
+4. Use "Confirmed" only for concrete, explicit statements (numbers, named technologies, specific dates, explicit owners, named features).
+5. Use "Unclear" for subjective, vague, or ambiguous phrases (e.g. "modern", "ASAP", "a few", "like X").
+6. Return ONLY the JSON array. Do not include prose, explanations, or markdown code fences. If nothing qualifies, return [].`;
 
 export function extractJsonArray(rawText) {
   if (typeof rawText !== 'string') {

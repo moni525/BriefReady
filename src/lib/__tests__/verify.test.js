@@ -111,4 +111,33 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
     expect(verified).toHaveLength(3);
     expect(verified.every((v) => v.status === STATUS.UNCLEAR)).toBe(true);
   });
+
+  it('QUOTE LENGTH: discards AI quotes over 80 characters or spanning multiple clauses', () => {
+    const longInput =
+      'Build a clean website for my neighborhood coffee shop with a custom loyalty program for regulars. I want it live by 15 Dec and we will host on Vercel.';
+    const { verified, discardedCount } = verifyAiFindings(
+      [
+        {
+          field: 'features',
+          status: 'Confirmed',
+          quote:
+            'Build a clean website for my neighborhood coffee shop with a custom loyalty program for regulars',
+        },
+        {
+          field: 'timeline',
+          status: 'Confirmed',
+          quote: 'I want it live by 15 Dec and we will host on Vercel',
+        },
+        {
+          field: 'features',
+          status: 'Confirmed',
+          quote: 'loyalty program',
+        },
+      ],
+      longInput
+    );
+    expect(discardedCount).toBe(2);
+    expect(verified).toHaveLength(1);
+    expect(verified[0].quote).toBe('loyalty program');
+  });
 });

@@ -37,6 +37,17 @@ const FIELD_ALIASES = {
   general: 'general',
 };
 
+export const MAX_AI_QUOTE_LENGTH = 80;
+
+function spansMultipleClauses(quote) {
+  if (/[;\n]/.test(quote)) return true;
+  if (/[.!?]\s+\S/.test(quote)) return true;
+  if (/\b(?:and|but|so|then|while|because)\s+(?:I|we|you|they)\s+/i.test(quote)) {
+    return true;
+  }
+  return false;
+}
+
 const AI_CONFIRMED_ALWAYS_FIELDS = new Set([
   'deliverable',
   'features',
@@ -162,6 +173,11 @@ export function verifyAiFindings(aiSuggestions, originalText) {
 
     const end = start + rawQuote.length;
     const realSlice = originalText.slice(start, end);
+
+    if (realSlice.length > MAX_AI_QUOTE_LENGTH || spansMultipleClauses(realSlice)) {
+      discardedCount += 1;
+      continue;
+    }
 
     let effectiveStatus = status;
     let downgradeReason = null;
