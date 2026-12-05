@@ -367,3 +367,48 @@ export function mergeFindingsWithStats(ruleFindings, verifiedAiFindings) {
 export function mergeFindings(ruleFindings, verifiedAiFindings) {
   return mergeFindingsWithStats(ruleFindings, verifiedAiFindings).findings;
 }
+
+/**
+ * Format a friendly user-facing status banner for AI extraction outcomes.
+ */
+export function formatAiOutcomeMessage({
+  ok,
+  status,
+  error,
+  timedOut = false,
+  acceptedCount = 0,
+  discardedCount = 0,
+  duplicateCount = 0,
+}) {
+  if (timedOut || status === 504) {
+    return {
+      type: 'warning',
+      text: 'AI extraction timed out — keeping the rules-based findings.',
+    };
+  }
+  if (!ok) {
+    const detail = error ? ` (${error})` : '';
+    return {
+      type: 'warning',
+      text: `AI extraction failed${detail} — keeping the rules-based findings.`,
+    };
+  }
+  if (acceptedCount > 0) {
+    return {
+      type: 'info',
+      text: `AI check added ${acceptedCount} quote-verified finding${acceptedCount === 1 ? '' : 's'}.`,
+    };
+  }
+  const skippedParts = [];
+  if (discardedCount > 0) {
+    skippedParts.push(`${discardedCount} discarded`);
+  }
+  if (duplicateCount > 0) {
+    skippedParts.push(`${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'} dropped`);
+  }
+  const detailSuffix = skippedParts.length > 0 ? ` (${skippedParts.join(', ')})` : '';
+  return {
+    type: 'info',
+    text: `AI returned no usable new findings${detailSuffix} — keeping the rules-based findings.`,
+  };
+}

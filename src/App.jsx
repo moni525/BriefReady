@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { analyseRequest, validateRequestInput } from './lib/analyse.js';
-import { verifyAiFindings, mergeFindingsWithStats } from './lib/verify.js';
+import {
+  verifyAiFindings,
+  mergeFindingsWithStats,
+  formatAiOutcomeMessage,
+} from './lib/verify.js';
 import {
   generateAllOutputs,
   buildCombinedBriefMarkdown,
@@ -116,6 +120,10 @@ export default function App() {
     }
 
     setIsAiLoading(true);
+    setStatusMessage({
+      type: 'info',
+      text: 'Checking request with AI while keeping rules-based findings ready...',
+    });
     try {
       const response = await fetch('/api/extract', {
         method: 'POST',
@@ -125,12 +133,13 @@ export default function App() {
 
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(payload.findings)) {
-        const reason =
-          payload.error || `Service returned status ${response.status}`;
-        setStatusMessage({
-          type: 'warning',
-          text: `AI extraction unavailable (${reason}) — showing rules-based findings only.`,
-        });
+        setStatusMessage(
+          formatAiOutcomeMessage({
+            ok: false,
+            status: response.status,
+            error: payload.error || `Service returned status ${response.status}`,
+          })
+        );
         return;
       }
 
@@ -147,22 +156,23 @@ export default function App() {
       setDiscardedAiCount(discardedCount);
       setDuplicateAiCount(duplicateCount);
 
-      if (acceptedCount > 0) {
-        setStatusMessage({
-          type: 'info',
-          text: `AI check added ${acceptedCount} quote-verified finding${acceptedCount === 1 ? '' : 's'}.`,
-        });
-      } else if (discardedCount === 0 && duplicateCount === 0) {
-        setStatusMessage({
-          type: 'info',
-          text: 'AI check completed with no additional findings beyond the rules engine.',
-        });
-      }
-    } catch {
-      setStatusMessage({
-        type: 'warning',
-        text: 'Could not reach the AI extraction service — showing rules-based findings only.',
-      });
+      setStatusMessage(
+        formatAiOutcomeMessage({
+          ok: true,
+          status: response.status,
+          acceptedCount,
+          discardedCount,
+          duplicateCount,
+        })
+      );
+    } catch (err) {
+      setStatusMessage(
+        formatAiOutcomeMessage({
+          ok: false,
+          timedOut: Boolean(err && err.name === 'AbortError'),
+          error: 'Could not reach the AI extraction service',
+        })
+      );
     } finally {
       setIsAiLoading(false);
     }
@@ -554,6 +564,7 @@ export default function App() {
                 className="btn btn-primary"
                 onClick={handleReview}
                 disabled={isAiLoading}
+                aria-busy={isAiLoading}
               >
                 {isAiLoading ? 'Reviewing with AI...' : 'Review request ↗'}
               </button>
