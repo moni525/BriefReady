@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { verifyAiFindings, mergeFindings, mergeFindingsWithStats } from '../verify.js';
 import { analyseRequest } from '../analyse.js';
 import { STATUS } from '../schema.js';
+import { buildHighlightedSegments } from '../../components/HighlightedText.jsx';
 
 describe('verifyAiFindings (grounded AI quote verifier)', () => {
   const original = 'We need a web app for B2B SaaS founders with Stripe billing by 15 Dec.';
@@ -182,5 +183,85 @@ describe('verifyAiFindings (grounded AI quote verifier)', () => {
     );
     expect(discardedCount).toBe(2);
     expect(verified).toHaveLength(0);
+  });
+
+  it('hardens coffee shop request against aggressive mocked AI responses', () => {
+    const request =
+      'Build a clean website for my neighborhood coffee shop. Include a menu, a booking form and a contact page. I want it live in about 3 weeks. Keep it modern and easy to use. I will send the logo and photos.';
+    const ruleFindings = analyseRequest(request);
+
+    const mockedAiResponse = [
+      {
+        field: 'pages/screens',
+        status: 'Confirmed',
+        quote: 'Include a menu, a booking form and a contact page.',
+      },
+      {
+        field: 'timeline',
+        status: 'Confirmed',
+        quote: 'about 3 weeks',
+      },
+      {
+        field: 'budget',
+        status: 'Confirmed',
+        quote: '$3,000 fixed price',
+      },
+      {
+        field: 'deliverable',
+        status: 'Confirmed',
+        quote: 'clean website',
+      },
+      {
+        field: 'audience',
+        status: 'Confirmed',
+        quote: 'neighborhood coffee shop',
+      },
+    ];
+
+    const { verified, discardedCount } = verifyAiFindings(mockedAiResponse, request);
+    const { findings, duplicateCount } = mergeFindingsWithStats(ruleFindings, verified);
+
+    // Made-up quote ("$3,000 fixed price") and Pages/screens feature-list Confirmed must be discarded
+    expect(discardedCount).toBe(2);
+    // "about 3 weeks" (timeline) and "clean website" (trimmed -> "website", deliverable) collide with rules
+    expect(duplicateCount).toBe(2);
+
+    // Pages/screens stays Unclear
+    const pagesFindings = findings.filter((f) => f.field === 'pages/screens');
+    expect(pagesFindings.some((f) => f.status === STATUS.CONFIRMED)).toBe(false);
+    expect(pagesFindings.some((f) => f.status === STATUS.UNCLEAR)).toBe(true);
+
+    // Timeline stays Unclear
+    const timelineFindings = findings.filter((f) => f.field === 'timeline');
+    expect(timelineFindings.some((f) => f.status === STATUS.CONFIRMED)).toBe(false);
+    expect(timelineFindings.some((f) => f.status === STATUS.UNCLEAR)).toBe(true);
+
+    // Legitimate new AI finding ("neighborhood coffee shop" for audience) is kept
+    const audience = findings.find(
+      (f) => f.field === 'audience' && f.status === STATUS.CONFIRMED
+    );
+    expect(audience).toBeTruthy();
+    expect(audience.source).toBe('ai');
+    expect(audience.quote).toBe('neighborhood coffee shop');
+
+    // No Confirmed finding contains a vague word
+    const vagueRe =
+      /\b(?:clean|modern|easy|simple|fast|quickly|about|around|some|a\s+few|several|many|etc)\b/i;
+    const confirmedFindings = findings.filter((f) => f.status === STATUS.CONFIRMED);
+    for (const c of confirmedFindings) {
+      expect(vagueRe.test(c.quote), `Confirmed quote "${c.quote}" should not contain vague words`).toBe(false);
+    }
+  });
+
+  it('buildHighlightedSegments prefers the shortest quote and does not stack overlapping marks', () => {
+    const text = 'Include a menu, a booking form and a contact page.';
+    const segments = buildHighlightedSegments(text, [
+      { status: STATUS.CONFIRMED, field: 'features', source: 'ai', start: 0, end: 30 },
+      { status: STATUS.CONFIRMED, field: 'features', source: 'rules', start: 18, end: 30 },
+    ]);
+    const marked = segments.filter((s) => s.match !== null);
+    expect(marked).toHaveLength(1);
+    expect(marked[0].text).toBe('booking form');
+    expect(segments.map((s) => s.text).join('')).toBe(text);
   });
 });
